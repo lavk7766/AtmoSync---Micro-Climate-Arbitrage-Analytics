@@ -1,14 +1,17 @@
 name: 'atmosync'
 version: '1.0.0'
+config-version: 2
+
 profile: 'atmosync'
 
 model-paths: ["models"]
-macro-paths: ["macros"]
+analysis-paths: ["analyses"]
 test-paths: ["tests"]
 seed-paths: ["seeds"]
-analysis-paths: ["analyses"]
+macro-paths: ["macros"]
 snapshot-paths: ["snapshots"]
 
+target-path: "target"
 clean-targets:
   - "target"
   - "dbt_packages"
@@ -16,11 +19,11 @@ clean-targets:
 models:
   atmosync:
     staging:
+      +schema: STAGING
       +materialized: view
-      +schema: staging
     intermediate:
+      +schema: STAGING
       +materialized: view
-      +schema: intermediate
     marts:
+      +schema: MARTS
       +materialized: table
-      +schema: marts

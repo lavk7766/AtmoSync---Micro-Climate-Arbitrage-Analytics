@@ -28,9 +28,11 @@ data/raw/sensor_data/raw_unzipped/
 
 # Logs and test output
 *.log
-logs/
 
-# dbt build output (current folder, and the folder it will move to)
+# Local environment credentials
+.envx
+
+# Generated dbt artifacts and state
 dbt/target/
-dbt/dbt_packages/
 dbt/logs/
+dbt/dbt/

@@ -1,13 +1,51 @@
+
 version: 2
 
 sources:
-  - name: raw
+  - name: atmosync_raw
     database: ATMOSYNC
     schema: RAW
+    description: "Raw data ingested into Snowflake."
+
     tables:
       - name: raw_container_telemetry
-      - name: raw_commodity_prices
-      - name: product_spoilage_reference
-      - name: raw_commodity_price_monthly
-      - name: raw_household_fridge_readings
-      - name: raw_container_metadata
+        description: "Raw Kafka container telemetry events stored as VARIANT JSON."
+        columns:
+          - name: EVENT_PAYLOAD
+            description: "Original JSON sensor event payload."
+          - name: KAFKA_TOPIC
+            description: "Kafka topic from which the event was consumed."
+          - name: KAFKA_PARTITION
+            description: "Kafka partition number."
+          - name: KAFKA_OFFSET
+            description: "Kafka message offset."
+          - name: INGESTED_AT
+            description: "Snowflake ingestion timestamp."
+
+      - name: raw_product_spoilage_reference
+        description: "Provisional product storage and shelf-life reference data."
+        columns:
+          - name: PRODUCT_NAME
+            description: "Product name."
+          - name: PRODUCT_STAGE_OR_VARIETY
+            description: "Product stage or variety."
+          - name: RECOMMENDED_TEMP_MIN_C
+            description: "Reference minimum temperature in Celsius."
+          - name: RECOMMENDED_TEMP_MAX_C
+            description: "Reference maximum temperature in Celsius."
+          - name: BEST_TEMP_C
+            description: "Reference best temperature in Celsius."
+          - name: HUMIDITY_MIN_PCT
+            description: "Reference minimum relative humidity percentage."
+          - name: HUMIDITY_MAX_PCT
+            description: "Reference maximum relative humidity percentage."
+          - name: SHELF_LIFE_MIN_HOURS
+            description: "Reference minimum shelf life in hours."
+          - name: SHELF_LIFE_MAX_HOURS
+            description: "Reference maximum shelf life in hours."
+          - name: DATA_SOURCE
+            description: "Reference data provider."
+          - name: SOURCE_URL
+            description: "Source reference URL."
+          - name: NOTES
+            description: "Additional source notes and qualifications."

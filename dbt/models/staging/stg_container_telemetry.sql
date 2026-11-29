@@ -1,36 +1,47 @@
-with source as (
 
-    select *
-    from {{ source('raw', 'raw_container_telemetry') }}
-    where event_payload:container_id is not null
+{{ config(materialized='view') }}
+
+WITH source_data AS (
+
+    SELECT *
+    FROM {{ source('atmosync_raw', 'raw_product_spoilage_reference') }}
 
 ),
 
-deduped as (
+staged AS (
 
-    select
-        *,
-        row_number() over (
-            partition by event_payload:event_id::string
-            order by ingested_at desc
-        ) as rn
-    from source
+    SELECT
+        TRIM(PRODUCT_NAME) AS PRODUCT_NAME,
+        TRIM(PRODUCT_STAGE_OR_VARIETY) AS PRODUCT_STAGE_OR_VARIETY,
+
+        RECOMMENDED_TEMP_MIN_C,
+        RECOMMENDED_TEMP_MAX_C,
+        BEST_TEMP_C,
+
+        HUMIDITY_MIN_PCT,
+        HUMIDITY_MAX_PCT,
+
+        SHELF_LIFE_MIN_HOURS,
+        SHELF_LIFE_MAX_HOURS,
+
+        TRIM(DATA_SOURCE) AS DATA_SOURCE,
+
+        -- Extract the plain URL from the stored Markdown link.
+        CASE
+            WHEN SOURCE_URL LIKE '[%' THEN
+                SPLIT_PART(
+                    SPLIT_PART(SOURCE_URL, ']', 1),
+                    '[',
+                    2
+                )
+            ELSE TRIM(SOURCE_URL)
+        END AS SOURCE_URL,
+
+        TRIM(NOTES) AS NOTES
+
+    FROM source_data
 
 )
 
-select
-    event_payload:event_id::string       as event_id,
-    event_payload:container_id::string   as container_id,
-    event_payload:timestamp::timestamp_tz as event_ts,
-    event_payload:temperature_c::float   as temperature_c,
-    event_payload:humidity_pct::float    as humidity_pct,
-    event_payload:vibration_g::float     as vibration_g,
-    event_payload:latitude::float        as latitude,
-    event_payload:longitude::float       as longitude,
-    event_payload:source_type::string    as source_type,
-    kafka_topic,
-    kafka_partition,
-    kafka_offset,
-    ingested_at
-from deduped
-where rn = 1
+SELECT *
+FROM staged

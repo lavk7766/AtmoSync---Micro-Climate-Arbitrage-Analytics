@@ -1,0 +1,62 @@
+version: 2
+
+models:
+  - name: stg_product_spoilage_reference
+    description: "Staged product storage and shelf-life reference data. Values are provisional references, not certified food-safety limits."
+
+    columns:
+      - name: PRODUCT_NAME
+        description: "Product name."
+        data_tests:
+          - not_null
+          - unique
+
+      - name: PRODUCT_STAGE_OR_VARIETY
+        description: "Product stage or variety."
+        data_tests:
+          - not_null
+
+      - name: RECOMMENDED_TEMP_MIN_C
+        description: "Reference minimum storage temperature in Celsius."
+        data_tests:
+          - not_null
+
+      - name: RECOMMENDED_TEMP_MAX_C
+        description: "Reference maximum storage temperature in Celsius."
+        data_tests:
+          - not_null
+
+      - name: BEST_TEMP_C
+        description: "Reference best storage temperature in Celsius."
+        data_tests:
+          - not_null
+
+      - name: HUMIDITY_MIN_PCT
+        description: "Reference minimum relative humidity percentage."
+        data_tests:
+          - not_null
+
+      - name: HUMIDITY_MAX_PCT
+        description: "Reference maximum relative humidity percentage."
+        data_tests:
+          - not_null
+
+      - name: SHELF_LIFE_MIN_HOURS
+        description: "Reference minimum shelf life in hours."
+        data_tests:
+          - not_null
+
+      - name: SHELF_LIFE_MAX_HOURS
+        description: "Reference maximum shelf life in hours."
+        data_tests:
+          - not_null
+
+      - name: DATA_SOURCE
+        description: "Reference data provider."
+        data_tests:
+          - not_null
+
+      - name: SOURCE_URL
+        description: "Source reference URL."
+        data_tests:
+          - not_null
