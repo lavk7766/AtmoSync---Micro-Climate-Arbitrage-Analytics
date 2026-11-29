@@ -16,13 +16,17 @@ id_rsa
 
 # IDE and operating system
 .vscode/
+.idea/
 .DS_Store
 
 # Generated data
 data/interim/
 data/processed/
+data/raw/household_cold_chain/unzipped/
+data/raw/sensor_data/pre_unzipped/
+data/raw/sensor_data/raw_unzipped/
 
-# Logs
+# Logs and test output
 *.log
 
 # Local environment credentials
