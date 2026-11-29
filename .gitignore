@@ -24,3 +24,11 @@ data/processed/
 
 # Logs
 *.log
+
+# Local environment credentials
+.envx
+
+# Generated dbt artifacts and state
+dbt/target/
+dbt/logs/
+dbt/dbt/

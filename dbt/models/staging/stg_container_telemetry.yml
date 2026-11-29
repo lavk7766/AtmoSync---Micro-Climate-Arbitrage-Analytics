@@ -1,0 +1,47 @@
+version: 2
+
+models:
+  - name: stg_container_telemetry
+    description: "Cleaned and typed container telemetry extracted from raw Kafka JSON events."
+
+    columns:
+      - name: EVENT_ID
+        description: "Unique identifier for each sensor event."
+        data_tests:
+          - not_null
+          - unique
+
+      - name: CONTAINER_ID
+        description: "Identifier of the shipping container."
+        data_tests:
+          - not_null
+
+      - name: EVENT_TIMESTAMP
+        description: "Timezone-aware timestamp of the sensor event."
+        data_tests:
+          - not_null
+
+      - name: TEMPERATURE_C
+        description: "Container temperature in degrees Celsius."
+        data_tests:
+          - not_null
+
+      - name: HUMIDITY_PCT
+        description: "Relative humidity percentage."
+        data_tests:
+          - not_null
+
+      - name: VIBRATION_G
+        description: "Container vibration measurement in g."
+        data_tests:
+          - not_null
+
+      - name: LATITUDE
+        description: "GPS latitude coordinate."
+        data_tests:
+          - not_null
+
+      - name: LONGITUDE
+        description: "GPS longitude coordinate."
+        data_tests:
+          - not_null
