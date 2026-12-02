@@ -3,6 +3,10 @@ from datetime import datetime
 
 
 def validate_event(event):
+    # Ensure the incoming payload is a JSON object (dictionary)
+    if not isinstance(event, dict):
+        return False, "Event payload must be a JSON object"
+
     required_fields = [
         "event_id",
         "container_id",
@@ -14,7 +18,6 @@ def validate_event(event):
         "longitude",
         "source_type",
     ]
-
     # Check required fields
     for field in required_fields:
         if field not in event or event[field] is None:

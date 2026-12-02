@@ -1,7 +1,7 @@
 
 import json
 import time
-
+from simulator.data_validator import validate_event
 from kafka import KafkaConsumer, TopicPartition, OffsetAndMetadata
 from kafka.errors import KafkaError
 
@@ -200,16 +200,29 @@ def consume_messages(
                         rejected += 1
 
                     else:
-                        print("Received message:")
-                        print("Key:", key)
-                        print(
-                            "Value:",
-                            json.dumps(value, indent=4),
-                        )
+                        is_valid, validation_message = validate_event(value)
 
-                        # Commit only after successful processing.
-                        commit_message_offset(consumer, message)
-                        processed += 1
+                        if not is_valid:
+                            print(
+                                f"Rejected invalid telemetry message "
+                                f"at offset {message.offset}"
+                            )
+                            print(f"Reason: {validation_message}")
+
+                            commit_message_offset(consumer, message)
+                            rejected += 1
+
+                        else:
+                            print("Received valid telemetry message:")
+                            print("Key:", key)
+                            print(
+                                "Value:",
+                                json.dumps(value, indent=4),
+                            )
+
+                            # Commit only after successful validation and processing.
+                            commit_message_offset(consumer, message)
+                            processed += 1
 
                     if (
                         max_messages is not None

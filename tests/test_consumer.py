@@ -1,4 +1,4 @@
-
+import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
@@ -17,7 +17,18 @@ def create_test_message(offset, value, key=b"CONT001"):
         key=key,
         value=value,
     )
-
+def create_valid_telemetry_payload(event_id, container_id):
+    return json.dumps({
+        "event_id": event_id,
+        "container_id": container_id,
+        "timestamp": "2026-11-30T10:00:00Z",
+        "temperature_c": 3.5,
+        "humidity_pct": 92.0,
+        "vibration_g": 0.2,
+        "latitude": 28.6139,
+        "longitude": 77.2090,
+        "source_type": "synthetic_simulated",
+    }).encode("utf-8")
 
 def create_batch(messages):
     partition = TopicPartition(
@@ -66,7 +77,7 @@ def test_consume_messages_uses_custom_topic(
 
     message = create_test_message(
         10,
-        b'{"event_id": "delayed-001", "container_id": "CONT001"}',
+        create_valid_telemetry_payload("delayed-001", "CONT001"),
     )
     message.topic = custom_topic
 
@@ -111,7 +122,7 @@ def test_valid_message_is_processed_and_committed(
 ):
     message = create_test_message(
         100,
-        b'{"event_id": "test-001", "container_id": "CONT001"}'
+        create_valid_telemetry_payload("test-001", "CONT001")
     )
 
     mock_consumer = create_mock_consumer([
@@ -158,7 +169,7 @@ def test_malformed_json_is_rejected_without_stopping(
         create_test_message(200, b"{invalid json"),
         create_test_message(
             201,
-            b'{"event_id": "test-002", "container_id": "CONT002"}'
+            create_valid_telemetry_payload("test-002", "CONT002")
         ),
     ]
 
@@ -223,12 +234,15 @@ def test_consumer_stops_at_message_limit(
     monkeypatch, capsys
 ):
     messages = [
-        create_test_message(
-            offset,
-            b'{"event_id": "test", "container_id": "CONT001"}'
-        )
-        for offset in range(300, 305)
-    ]
+    create_test_message(
+        offset,
+        create_valid_telemetry_payload(
+            f"test-{offset}",
+            "CONT001",
+        ),
+    )
+    for offset in range(300, 305)
+]
 
     mock_consumer = create_mock_consumer([
         create_batch(messages)
@@ -259,7 +273,7 @@ def test_consumer_retries_after_temporary_connection_failure(
 ):
     message = create_test_message(
         400,
-        b'{"event_id": "retry-001", "container_id": "CONT001"}'
+        create_valid_telemetry_payload("retry-001", "CONT001")
     )
 
     mock_consumer = create_mock_consumer([
@@ -474,3 +488,46 @@ def test_offset_commit_does_not_retry_permanent_error(
 
     consumer.commit.assert_called_once()
     sleep.assert_not_called()
+def test_invalid_telemetry_json_is_rejected_and_committed(
+    monkeypatch, capsys
+):
+    event = {
+        "event_id": "invalid-001",
+        "container_id": "CONT001",
+        "timestamp": "2026-11-30T10:00:00Z",
+        "temperature_c": "cold",
+        "humidity_pct": 90.0,
+        "vibration_g": 0.2,
+        "latitude": 28.6139,
+        "longitude": 77.2090,
+        "source_type": "synthetic_simulated",
+    }
+
+    message = create_test_message(
+        600,
+        json.dumps(event).encode("utf-8"),
+    )
+
+    mock_consumer = create_mock_consumer([
+        create_batch([message])
+    ])
+
+    monkeypatch.setattr(
+        consumer_module,
+        "create_consumer",
+        lambda *args, **kwargs: mock_consumer,
+    )
+
+    consumer_module.consume_messages(
+        max_messages=1,
+        group_id="invalid-telemetry-test",
+    )
+
+    mock_consumer.commit.assert_called_once()
+
+    output = capsys.readouterr().out
+
+    assert "Rejected invalid telemetry message" in output
+    assert "temperature_c must be numeric" in output
+    assert "Messages processed: 0" in output
+    assert "Messages rejected: 1" in output
