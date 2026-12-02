@@ -243,7 +243,6 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         event_calls.append((container_id, product_reference))
         return {"container_id": container_id}
 
-    # This test checks metadata forwarding, not fault injection.
     monkeypatch.setattr(
         simulator,
         "TEMPERATURE_FAULT_ENABLED",
@@ -273,6 +272,17 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         lambda event: (True, "Event is valid"),
     )
 
+    # This test verifies reference forwarding, not alert evaluation.
+    monkeypatch.setattr(
+        simulator,
+        "evaluate_sensor_alerts",
+        lambda event, product_reference: {
+            "status": "NORMAL",
+            "alert_count": 0,
+            "alerts": [],
+        },
+    )
+
     simulator.main()
 
     assert loader_calls == [["CONT001", "CONT002"]]
@@ -281,7 +291,6 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         ("CONT001", apple_reference),
         ("CONT002", banana_reference),
     ]
-
 
 def test_metadata_failure_prevents_kafka_connection(monkeypatch):
     producer_attempts = []

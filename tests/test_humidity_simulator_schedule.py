@@ -176,8 +176,22 @@ def test_main_passes_humidity_injector_to_event_builder(monkeypatch):
     monkeypatch.setattr(simulator, "TelemetryProducer", FakeProducer)
     monkeypatch.setattr(simulator, "build_sensor_event", fake_build_event)
     monkeypatch.setattr(simulator, "event_to_dict", lambda event: event)
+
     monkeypatch.setattr(
-        simulator, "validate_event", lambda event: (True, "Event is valid")
+        simulator,
+        "validate_event",
+        lambda event: (True, "Event is valid"),
+    )
+
+    # This test verifies humidity-injector forwarding, not alert evaluation.
+    monkeypatch.setattr(
+        simulator,
+        "evaluate_sensor_alerts",
+        lambda event, product_reference: {
+            "status": "NORMAL",
+            "alert_count": 0,
+            "alerts": [],
+        },
     )
 
     simulator.main()

@@ -1,3 +1,4 @@
+from email.mime import message
 import json
 import math
 import time
@@ -32,6 +33,7 @@ from simulator.product_reference import ProductReference
 from kafka_client.producer import TelemetryProducer
 from simulator.container_generator import create_containers
 from simulator.data_validator import validate_event
+from simulator.alert_evaluator import evaluate_sensor_alerts
 from simulator.simulation_metadata import (
     load_product_references_for_containers,
 )
@@ -360,6 +362,27 @@ def main():
                 is_valid, message = validate_event(event_data)
 
                 if is_valid:
+                    # Evaluate readings against the assigned product reference.
+                    product_reference = product_references.get(container_id)
+
+                    if product_reference is not None:
+                        alert_result = evaluate_sensor_alerts(
+                            event_data,
+                            product_reference,
+                        )
+
+                        if alert_result["status"] == "WARNING":
+                            for alert in alert_result["alerts"]:
+                                print(
+                                    f"ALERT [{container_id}] "
+                                    f"{alert['parameter']} "
+                                    f"{alert['condition']}: "
+                                    f"{alert['observed_value']:.2f} "
+                                    f"(reference: "
+                                    f"{alert['recommended_min']:.2f} "
+                                    f"to {alert['recommended_max']:.2f})"
+                                )
+
                     metadata = producer.send_event(event_data)
                     events_published += 1
 

@@ -169,6 +169,15 @@ def test_main_passes_active_fault_injector_to_event_builder(monkeypatch):
         "validate_event",
         lambda event: (True, "Event is valid"),
     )
+    monkeypatch.setattr(
+        simulator,
+        "evaluate_sensor_alerts",
+        lambda event, product_reference: {
+            "status": "NORMAL",
+            "alert_count": 0,
+            "alerts": [],
+        },
+    )
 
     simulator.main()
 
@@ -180,7 +189,6 @@ def test_main_passes_active_fault_injector_to_event_builder(monkeypatch):
     assert received_reference is reference
     assert isinstance(injector, TemperatureFaultInjector)
 
-    # The main simulator's injector produces the expected excursion.
     assert injector.get_temperature_override(
         "CONT001",
         START,
