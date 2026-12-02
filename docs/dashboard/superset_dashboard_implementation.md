@@ -537,3 +537,72 @@ indicators, not guaranteed trading opportunities.
 This section records proposed requirements. The commodity staging model,
 Snowflake table, Superset dataset, KPI calculations, chart configuration
 and filter behaviour must be verified before being marked complete.
+
+## 10. BI Publication Readiness and Dependency Matrix — 2 December 2026
+
+### Purpose
+
+This section consolidates the outstanding BI acceptance criteria identified
+during the November 10–30 work review. It separates completed dashboard
+implementation from production-data dependencies and decisions requiring
+approval from the relevant owners.
+
+This is a planning and evidence-tracking matrix. It does not represent a
+new production validation, a production refresh, or publication approval.
+
+### Acceptance matrix
+
+| Area | Existing evidence | Closure requirement | Dependency / owner | Status |
+|---|---|---|---|---|
+| Dashboard layout and KPI units | KPI cards, chart labels and units reviewed | Retain verified labels and recheck after any dataset changes | BI developer | IMPLEMENTED |
+| Container filter behaviour | General filter covers 8 staging containers; latest KPI filter covers 5 mart containers | Confirm intended filter scope and explain the difference to dashboard users | BI developer and data/model owner | REVIEW REQUIRED |
+| Synthetic-data policy | November 24 staging records were labelled synthetic_test or synthetic_simulated | Approve production/test source classification and filtering rules before operational interpretation | Data ingestion and project owners | BLOCKED |
+| Latest-state mart freshness | Historical mart freshness was substantially older than staging freshness | Confirm refresh owner, schedule and acceptable freshness SLA; re-query after approved refresh | dbt/model and pipeline owners | BLOCKED |
+| Freshness KPI | Historical dashboard and SQL freshness observations differed | Confirm source relation, timestamp column, filters, calculation and expected scope | BI developer and data owner | REVIEW REQUIRED |
+| Data-quality KPI | Historical displayed value was 100% | Approve metric definition, denominator, exclusions and alert threshold | Data-quality and project owners | REVIEW REQUIRED |
+| Sampling consistency | Historical interval distribution was measured using a provisional 5 to less than 10 second band | Approve expected cadence, tolerance, downtime and missing-data treatment | Telemetry/model owners | REVIEW REQUIRED |
+| Alert configurations | Data Quality and Data Freshness executions were checked; Coffee Price Spike manual execution succeeded | Review operational thresholds, recipients, execution history and notification expectations | BI developer and project owners | REVIEW REQUIRED |
+| Spoilage metadata coverage | Historical production inspection found metadata only for TEST_SPOILAGE_001 | Supply and validate metadata for expected operational containers | Metadata/pipeline owner | BLOCKED |
+| Spoilage model assumptions | Humidity, observation intervals, metadata selection and incomplete coverage were reviewed | Obtain explicit model-owner decisions and validate revised assumptions if applicable | dbt/model owner | BLOCKED |
+| Source-to-mart reconciliation | Historical raw/staging discrepancy and mart coverage were investigated | Repeat row-count, deduplication, uniqueness, coverage and freshness checks after an approved refresh | Pipeline and dbt/model owners; BI evidence support | NOT REVALIDATED |
+| Dashboard publication | Dashboard 10 remains Draft | Complete applicable acceptance checks and obtain explicit team approval | Project lead and relevant owners | BLOCKED |
+
+### BI developer's closure responsibilities
+
+The BI workstream can independently:
+
+- Preserve dashboard configuration and evidence.
+- Verify filter behaviour, chart labels, units and dataset relationships.
+- Document the definitions and SQL behind displayed KPIs.
+- Verify alert configuration and record execution evidence.
+- Revalidate dashboard outputs after the responsible owners confirm an
+  approved data refresh.
+- Record unresolved decisions without presenting assumptions as approved
+  business rules.
+
+The BI workstream cannot independently approve production ingestion,
+change shared dbt model logic, resolve missing upstream metadata, or certify
+production freshness without the required owner decisions and evidence.
+
+### Revalidation sequence after owner approval
+
+1. Record the approved production refresh owner, execution time and evidence.
+2. Reconcile raw, staging and mart row counts and event identifiers.
+3. Check duplicate handling, container coverage, metadata matching and nulls.
+4. Check latest-event correspondence and freshness against the agreed SLA.
+5. Recheck spoilage output quality and documented model assumptions.
+6. Revalidate Dashboard 10 datasets, filters, KPI values and alert behaviour.
+7. Present the evidence for team review and obtain explicit publication approval.
+
+All production queries and refresh actions must follow the project's access
+and approval process. This matrix does not authorize a production refresh
+or shared-data modification.
+
+### Status and publication gate
+
+- This matrix records historical evidence and outstanding acceptance work.
+- No new production query or refresh is claimed by this entry.
+- No shared dbt model or production data was modified by this entry.
+- Dashboard 10 remains Draft and unpublished.
+- Publication remains subject to completed validation and explicit team
+  approval.
