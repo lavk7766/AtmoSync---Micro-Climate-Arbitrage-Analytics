@@ -384,28 +384,79 @@ a production metric.
 
 ## 6. Alert Configurations
 
+### Previously executed alert configurations
+
 Three alert configurations were reviewed and executed in Superset:
 
-1. Container Data Quality Alert – checks the data-quality percentage
-   against a 100% threshold.
-2. AtmoSync Data Freshness Alert – checks whether the age of the latest
-   ingested record exceeds 24 hours.
-3. Coffee Price Spike Alert – checks the configured commodity-price
-   condition using the Snowflake staging source.
+1. Container Data Quality Alert.
+2. AtmoSync Data Freshness Alert.
+3. Coffee Price Spike Alert.
 
 ### Alert execution and notification validation — 20 November 2026
-
-Three alert configurations were reviewed and executed:
-- Container Data Quality Alert.
-- AtmoSync Data Freshness Alert.
-- Coffee Price Spike Alert.
 
 Gmail SMTP notification delivery was tested and actual email receipt was
 confirmed. The Coffee Price Spike SQL was also corrected to use the verified
 Snowflake staging source and commodity label.
 
+This historical execution evidence applies to the three alerts listed above.
+It does not establish successful execution or delivery for the additional
+commodity alerts inspected on 3 December.
+
+### Live alert configuration inventory — 3 December 2026
+
+Eight alert configurations were visible in Superset during the read-only
+inspection. All eight displayed as active.
+
+| Alert | Source relation | Configured condition |
+|---|---|---|
+| Container Data Quality Alert | `MARTS.MART_CONTAINER_LATEST` | Data quality percentage < 100 |
+| AtmoSync Data Freshness Alert | `MARTS.MART_CONTAINER_LATEST` | Data age > 24 hours |
+| AtmoSync - Coffee Price Spike Alert | `ATMOSYNC.STAGING.STG_COMMODITY_PRICE_MONTHLY` | Latest price > 8 |
+| AtmoSync - Thai Rice Price Spike Alert | `STAGING.MART_COMMODITY_PRICE_DASHBOARD` | Latest price > 550 |
+| AtmoSync - Soybean Price Spike Alert | `STAGING.MART_COMMODITY_PRICE_DASHBOARD` | Latest price > 600 |
+| AtmoSync - Palm Oil Price Spike Alert | `STAGING.MART_COMMODITY_PRICE_DASHBOARD` | Latest price > 1,250 |
+| AtmoSync - Maize Price Spike Alert | `STAGING.MART_COMMODITY_PRICE_DASHBOARD` | Latest price > 260 |
+| AtmoSync - Cocoa Price Spike Alert | `STAGING.MART_COMMODITY_PRICE_DASHBOARD` | Latest price > 6 |
+
+#### Common observed schedule and notification settings
+
+- Schedule: recurring daily at 00:00 UTC (05:30 IST).
+- Grace period: 14,400 seconds (4 hours).
+- Log retention: 90 days.
+- Notification method: Email.
+- Configured recipient: `pal.ankush5002@gmail.com`.
+- Container alerts attach the AtmoSync Container Monitoring Dashboard as PNG.
+- Commodity alerts attach the AtmoSync Commodity Price Dashboard as PNG,
+  with a configured screenshot width of 1200 pixels.
+
+#### Execution-history observations
+
+At the time of inspection, the alert list displayed these last-run timestamps:
+
+| Alert | Last run displayed |
+|---|---|
+| Container Data Quality Alert | 20 November 2026, 16:37:07 IST |
+| AtmoSync Data Freshness Alert | 20 November 2026, 20:58:29 IST |
+| AtmoSync - Coffee Price Spike Alert | 20 November 2026, 21:41:19 IST |
+| Other five commodity alerts | No last-run timestamp displayed |
+
+A missing displayed timestamp is not evidence that an alert has never run.
+No new alert execution or email delivery test was performed during the
+3 December inspection.
+
+#### Alert review limitations
+
+The inspection recorded configured sources, conditions, schedules,
+recipients and dashboard attachments. It did not independently establish
+that all thresholds are business-approved, source data is current, commodity
+labels and units are correct, or scheduled notifications are being delivered.
+
+The Coffee alert uses a different source relation from the other five
+commodity alerts. This source-lineage difference should be considered when
+reviewing freshness and consistency.
+
 Alert thresholds and notification behaviour remain subject to team review.
-The dashboard is still in Draft status and has not been published.
+Dashboard 10 remains in Draft status and has not been published.
 
 ## 7. Known Limitations and Pending Validation
 
