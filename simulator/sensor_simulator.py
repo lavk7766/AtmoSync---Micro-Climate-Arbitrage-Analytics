@@ -1,4 +1,4 @@
-from email.mime import message
+
 import json
 import math
 import time
@@ -30,13 +30,14 @@ from simulator.humidity_fault_injector import (
     HumidityFaultWindow,
 )
 from simulator.product_reference import ProductReference
-from kafka_client.producer import TelemetryProducer
 from simulator.container_generator import create_containers
 from simulator.data_validator import validate_event
 from simulator.alert_evaluator import evaluate_sensor_alerts
+from simulator.alert_lifecycle import AlertLifecycleManager
 from simulator.simulation_metadata import (
     load_product_references_for_containers,
 )
+from kafka_client.producer import TelemetryProducer
 
 
 def create_temperature_fault_injector(
@@ -102,18 +103,24 @@ def create_temperature_fault_injector(
             )
 
     if TEMPERATURE_FAULT_START_DELAY_SECONDS < 0:
-        raise ValueError("Temperature fault start delay cannot be negative")
+        raise ValueError(
+            "Temperature fault start delay cannot be negative"
+        )
 
     if TEMPERATURE_FAULT_DURATION_SECONDS <= 0:
-        raise ValueError("Temperature fault duration must be positive")
+        raise ValueError(
+            "Temperature fault duration must be positive"
+        )
 
     if TEMPERATURE_FAULT_OFFSET_C <= 0:
-        raise ValueError("Temperature fault offset must be positive")
+        raise ValueError(
+            "Temperature fault offset must be positive"
+        )
 
     recommended_max = product_reference.recommended_temp_max_c
 
-    # A deliberate high-temperature excursion relative to the
-    # actual reference assigned to this container.
+    # Generate a high-temperature excursion relative to the
+    # actual product reference assigned to this container.
     fault_temperature = float(
         recommended_max + TEMPERATURE_FAULT_OFFSET_C
     )
@@ -206,15 +213,21 @@ def create_humidity_fault_injector(
             )
 
     if HUMIDITY_FAULT_START_DELAY_SECONDS < 0:
-        raise ValueError("Humidity fault start delay cannot be negative")
+        raise ValueError(
+            "Humidity fault start delay cannot be negative"
+        )
 
     if HUMIDITY_FAULT_DURATION_SECONDS <= 0:
-        raise ValueError("Humidity fault duration must be positive")
+        raise ValueError(
+            "Humidity fault duration must be positive"
+        )
 
     humidity_value = float(HUMIDITY_FAULT_VALUE_PCT)
 
     if not 0 <= humidity_value <= 100:
-        raise ValueError("Humidity fault value must be between 0 and 100")
+        raise ValueError(
+            "Humidity fault value must be between 0 and 100"
+        )
 
     minimum = product_reference.humidity_min_pct
     maximum = product_reference.humidity_max_pct
@@ -228,6 +241,7 @@ def create_humidity_fault_injector(
     fault_start = run_started_at + timedelta(
         seconds=HUMIDITY_FAULT_START_DELAY_SECONDS
     )
+
     fault_end = fault_start + timedelta(
         seconds=HUMIDITY_FAULT_DURATION_SECONDS
     )
@@ -256,7 +270,6 @@ def create_humidity_fault_injector(
 
 
 def main():
-
     containers = create_containers()
 
     # Load product references once before connecting to Kafka.
@@ -269,8 +282,11 @@ def main():
     events_generated = 0
     events_published = 0
 
+    # Maintain alert states throughout this simulator run.
+    alert_lifecycle = AlertLifecycleManager()
+
     try:
-        # Start the fault schedule after the Kafka producer is ready.
+        # Start fault schedules after the Kafka producer is ready.
         run_started_at = simulation_clock.now()
 
         fault_injector, fault_details, fault_status = (
@@ -281,12 +297,14 @@ def main():
             )
         )
 
-        humidity_fault_injector, humidity_fault_details, humidity_fault_status = (
-            create_humidity_fault_injector(
-                containers,
-                product_references,
-                run_started_at,
-            )
+        (
+            humidity_fault_injector,
+            humidity_fault_details,
+            humidity_fault_status,
+        ) = create_humidity_fault_injector(
+            containers,
+            product_references,
+            run_started_at,
         )
 
         print("AtmoSync IoT Simulator Started")
@@ -324,12 +342,29 @@ def main():
 
         if humidity_fault_details is not None:
             print("\nHumidity fault injection: ACTIVE")
-            print(f"Target container: {humidity_fault_details['container_id']}")
-            print(f"Fault window (simulated UTC): {humidity_fault_details['start_at'].isoformat()} to {humidity_fault_details['end_at'].isoformat()}")
-            print(f"Injected humidity: {humidity_fault_details['humidity_pct']:.2f}%")
-            print(f"Product recommended range: {humidity_fault_details['recommended_min_pct']:.2f}% to {humidity_fault_details['recommended_max_pct']:.2f}%\n")
+            print(
+                f"Target container: "
+                f"{humidity_fault_details['container_id']}"
+            )
+            print(
+                f"Fault window (simulated UTC): "
+                f"{humidity_fault_details['start_at'].isoformat()} "
+                f"to {humidity_fault_details['end_at'].isoformat()}"
+            )
+            print(
+                f"Injected humidity: "
+                f"{humidity_fault_details['humidity_pct']:.2f}%"
+            )
+            print(
+                f"Product recommended range: "
+                f"{humidity_fault_details['recommended_min_pct']:.2f}% "
+                f"to {humidity_fault_details['recommended_max_pct']:.2f}%\n"
+            )
         else:
-            print(f"\nHumidity fault injection: INACTIVE ({humidity_fault_status})\n")
+            print(
+                "\nHumidity fault injection: INACTIVE "
+                f"({humidity_fault_status})\n"
+            )
 
         print("Sending telemetry to Kafka...")
         print("Press CTRL+C to stop.\n")
@@ -345,11 +380,16 @@ def main():
                     break
 
                 event_kwargs = {
-                    'product_reference': product_references.get(container_id),
-                    'fault_injector': fault_injector,
+                    "product_reference": product_references.get(
+                        container_id
+                    ),
+                    "fault_injector": fault_injector,
                 }
+
                 if humidity_fault_injector is not None:
-                    event_kwargs['humidity_fault_injector'] = humidity_fault_injector
+                    event_kwargs["humidity_fault_injector"] = (
+                        humidity_fault_injector
+                    )
 
                 event = build_sensor_event(
                     container_id,
@@ -362,27 +402,49 @@ def main():
                 is_valid, message = validate_event(event_data)
 
                 if is_valid:
-                    # Evaluate readings against the assigned product reference.
-                    product_reference = product_references.get(container_id)
+                    # Retrieve the reference assigned to this container.
+                    product_reference = product_references.get(
+                        container_id
+                    )
 
                     if product_reference is not None:
+                        # Evaluate this event against product-specific ranges.
                         alert_result = evaluate_sensor_alerts(
                             event_data,
                             product_reference,
                         )
 
-                        if alert_result["status"] == "WARNING":
-                            for alert in alert_result["alerts"]:
+                        # Update the alert state for this container.
+                        transitions = alert_lifecycle.process_event(
+                            event_data,
+                            alert_result,
+                        )
+
+                        # Print only meaningful lifecycle transitions.
+                        for transition in transitions:
+
+                            if transition["status"] == "NEW":
                                 print(
-                                    f"ALERT [{container_id}] "
-                                    f"{alert['parameter']} "
-                                    f"{alert['condition']}: "
-                                    f"{alert['observed_value']:.2f} "
+                                    f"NEW ALERT [{container_id}] "
+                                    f"{transition['parameter']} "
+                                    f"{transition['condition']}: "
+                                    f"{transition['latest_value']:.2f} "
                                     f"(reference: "
-                                    f"{alert['recommended_min']:.2f} "
-                                    f"to {alert['recommended_max']:.2f})"
+                                    f"{transition['recommended_min']:.2f} "
+                                    f"to "
+                                    f"{transition['recommended_max']:.2f})"
                                 )
 
+                            elif transition["status"] == "RECOVERED":
+                                print(
+                                    f"ALERT RECOVERED [{container_id}] "
+                                    f"{transition['parameter']}: "
+                                    f"reading returned to "
+                                    f"{transition['recovery_value']:.2f}"
+                                )
+
+                    # Publish valid telemetry regardless of whether
+                    # an alert was generated.
                     metadata = producer.send_event(event_data)
                     events_published += 1
 
@@ -409,6 +471,7 @@ def main():
 
     finally:
         producer.close()
+
         print("Kafka producer connection closed.")
         print(f"Total events generated: {events_generated}")
         print(f"Total events published: {events_published}")

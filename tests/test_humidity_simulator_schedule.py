@@ -1,4 +1,4 @@
-﻿from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -130,6 +130,15 @@ def test_invalid_humidity_schedule_settings_are_rejected(
 
 
 def test_main_passes_humidity_injector_to_event_builder(monkeypatch):
+    class FakeAlertLifecycleManager:
+        def process_event(self, event, alert_result):
+            return []
+
+    monkeypatch.setattr(
+        simulator,
+        "AlertLifecycleManager",
+        FakeAlertLifecycleManager,
+    )
     reference = apple_reference()
     captured = []
 
@@ -195,6 +204,7 @@ def test_main_passes_humidity_injector_to_event_builder(monkeypatch):
     )
 
     simulator.main()
+
 
     assert len(captured) == 1
 

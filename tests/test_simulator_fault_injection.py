@@ -94,6 +94,15 @@ def test_fault_schedule_respects_disabled_configuration(monkeypatch):
 
 
 def test_main_passes_active_fault_injector_to_event_builder(monkeypatch):
+    class FakeAlertLifecycleManager:
+        def process_event(self, event, alert_result):
+            return []
+
+    monkeypatch.setattr(
+        simulator,
+        "AlertLifecycleManager",
+        FakeAlertLifecycleManager,
+    )
     reference = apple_reference()
     captured = []
 

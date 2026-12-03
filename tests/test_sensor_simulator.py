@@ -207,10 +207,20 @@ def test_simulator_closes_producer_when_publishing_fails(monkeypatch):
     with pytest.raises(RuntimeError, match="Kafka publishing failed"):
         simulator.main()
 
+
     assert close_calls == [True]
 
 
 def test_simulator_passes_correct_product_reference(monkeypatch):
+    class FakeAlertLifecycleManager:
+        def process_event(self, event, alert_result):
+            return []
+
+    monkeypatch.setattr(
+        simulator,
+        "AlertLifecycleManager",
+        FakeAlertLifecycleManager,
+    )
     apple_reference = object()
     banana_reference = object()
 
