@@ -91,3 +91,26 @@ Add the actual screenshot filenames and dates here after receiving them. Do not 
 - [ ] Owners and deadlines assigned.
 
 **Evidence status:** Technical evidence is partially documented. Dashboard screenshots and actual reviewer feedback remain to be attached.
+
+---
+
+## 7. GitHub Technical Follow-up Issue Register
+
+The following GitHub Issues were created during the Day 22 post-review follow-up on 3 December 2026.
+
+| Action ID | GitHub Issue | Description | Owner(s) | Priority |
+|---|---|---|---|---|
+| INT-01 | [#31](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/31) | Telemetry-to-container metadata matching | Manash, Aditya | High |
+| INT-02 | [#32](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/32) | Container and route metadata schemas | Lav, Manash, Aditya | High |
+| INT-03 | [#33](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/33) | Route source classification | Aditya, Lav | High |
+| INT-04 | [#34](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/34) | Duplicate event_id handling | Aditya, Manash | High |
+| INT-05 | [#35](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/35) | Secure Snowflake access for Aditya | Lav, Manash | High |
+| INT-06 | [#36](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/36) | Kafka-to-Snowflake reconciliation | Aditya, Manash | High |
+| INT-07 | [#37](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/37) | Telemetry dbt staging model | Manash | High |
+| INT-08 | [#38](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/38) | Superset connection and dashboard evidence | Ankush | High |
+| INT-09 | [#39](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/39) | Dashboard KPI, filter and alert validation | Ankush | Medium |
+| INT-10 | [#40](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/40) | Local buyer-offer and transport-cost requirements | Lav, Manash | Medium |
+| INT-11 | [#41](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/41) | Product reference validation | Lav, Manash | Medium |
+| INT-12 | [#42](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/42) | Dataset licensing and redistribution | Lav | Medium |
+
+**Issue status:** All 12 issues were created successfully. Creation does not mean the underlying technical work is complete.

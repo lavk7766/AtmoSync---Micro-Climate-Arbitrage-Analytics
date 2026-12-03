@@ -24,20 +24,20 @@ Do not treat this section as evidence that reviewers raised these specific issue
 
 ## 2. Technical Follow-up Actions
 
-| ID | Action | Owner(s) | Priority | Status |
-|---|---|---|---|---|
-| INT-01 | Resolve telemetry-to-container metadata matching; 109 of 113 records were reported unmatched | Manash + Aditya | High | Pending |
-| INT-02 | Review and agree container and route metadata schemas | Lav + Manash + Aditya | High | Pending |
-| INT-03 | Confirm route source classifications and distinguish sourced from illustrative routes | Aditya + Lav | High | Pending |
-| INT-04 | Agree duplicate event_id handling across different Kafka offsets | Aditya + Manash | High | Pending |
-| INT-05 | Arrange secure Snowflake access or approved execution arrangement for Aditya | Lav + Manash | High | Pending |
-| INT-06 | Complete dry-run, live insertion, row-count reconciliation and duplicate-handling tests | Aditya + Manash | High | Blocked on access and duplicate policy |
-| INT-07 | Reconcile the reported main-branch telemetry staging model issue | Manash | High | Pending |
-| INT-08 | Confirm Superset-to-Snowflake connection and provide dashboard screenshots | Ankush | High | Awaiting evidence |
-| INT-09 | Validate dashboard filters, KPI labels, source labels and alert behaviour | Ankush | Medium | Pending |
-| INT-10 | Complete local buyer-offer and transport-cost input requirements | Lav + Manash | Medium | Pending |
-| INT-11 | Confirm product-reference canonical file and flagged values | Lav + Manash | Medium | Pending |
-| INT-12 | Verify dataset license and redistribution notes | Lav | Medium | Pending confirmation |
+| ID | Action | GitHub Issue | Owner(s) | Priority | Status |
+|---|---|---|---|---|---|
+| INT-01 | Resolve telemetry-to-container metadata matching; 109 of 113 records were reported unmatched | [#31](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/31) | Manash + Aditya | High | Pending |
+| INT-02 | Review and agree container and route metadata schemas | [#32](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/32) | Lav + Manash + Aditya | High | Pending |
+| INT-03 | Confirm route source classifications and distinguish sourced from illustrative routes | [#33](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/33) | Aditya + Lav | High | Pending |
+| INT-04 | Agree duplicate event_id handling across different Kafka offsets | [#34](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/34) | Aditya + Manash | High | Pending |
+| INT-05 | Arrange secure Snowflake access or approved execution arrangement for Aditya | [#35](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/35) | Lav + Manash | High | Pending |
+| INT-06 | Complete dry-run, live insertion, row-count reconciliation and duplicate-handling tests | [#36](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/36) | Aditya + Manash | High | Blocked on access and duplicate policy |
+| INT-07 | Reconcile the reported main-branch telemetry staging model issue | [#37](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/37) | Manash | High | Pending |
+| INT-08 | Confirm Superset-to-Snowflake connection and provide dashboard screenshots | [#38](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/38) | Ankush | High | Awaiting evidence |
+| INT-09 | Validate dashboard filters, KPI labels, source labels and alert behaviour | [#39](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/39) | Ankush | Medium | Pending |
+| INT-10 | Complete local buyer-offer and transport-cost input requirements | [#40](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/40) | Lav + Manash | Medium | Pending |
+| INT-11 | Confirm product-reference canonical file and flagged values | [#41](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/41) | Lav + Manash | Medium | Pending |
+| INT-12 | Verify dataset license and redistribution notes | [#42](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/42) | Lav | Medium | Pending confirmation |
 
 ---
 
@@ -85,3 +85,26 @@ The post-review action tracker can be closed when:
 5. Outstanding work is transferred into the final project plan.
 
 **Status:** Initial tracker prepared. No reviewer feedback or technical action is marked complete solely because it appears in this document.
+
+---
+
+## 6. GitHub Issue References
+
+The following GitHub Issues track the technical actions listed above.
+
+| Action ID | GitHub Issue |
+|---|---|
+| INT-01 | [#31](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/31) |
+| INT-02 | [#32](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/32) |
+| INT-03 | [#33](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/33) |
+| INT-04 | [#34](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/34) |
+| INT-05 | [#35](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/35) |
+| INT-06 | [#36](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/36) |
+| INT-07 | [#37](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/37) |
+| INT-08 | [#38](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/38) |
+| INT-09 | [#39](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/39) |
+| INT-10 | [#40](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/40) |
+| INT-11 | [#41](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/41) |
+| INT-12 | [#42](https://github.com/lavk7766/AtmoSync---Micro-Climate-Arbitrage-Analytics/issues/42) |
+
+All 12 technical actions have GitHub tracking references. Their completion status remains governed by the evidence and acceptance criteria in each issue.
