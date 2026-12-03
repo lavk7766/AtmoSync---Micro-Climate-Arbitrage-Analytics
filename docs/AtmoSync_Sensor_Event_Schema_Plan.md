@@ -116,7 +116,36 @@ The following decisions require agreement before treating the schema as a finali
 6. Agree on allowed `source_type` values.
 7. Confirm the timestamp and schema conventions for downstream Snowflake ingestion.
 
-## 8. Conclusion
+
+## 8. Alert Evaluation and Lifecycle Separation
+
+The Python simulator evaluates temperature and humidity readings against the assigned product reference ranges.
+
+The alert evaluator is implemented in:
+
+`simulator/alert_evaluator.py`
+
+Alert lifecycle management is implemented in:
+
+`simulator/alert_lifecycle.py`
+
+The lifecycle manager supports:
+
+- NEW: First out-of-range observation.
+- ONGOING: Subsequent observations while the parameter remains outside its range.
+- RECOVERED: The parameter returns within its recommended range.
+
+Temperature and humidity alert states are tracked independently for each container.
+
+Alert evaluation and lifecycle information are handled separately from the existing nine-field telemetry event.
+
+No alert-status, severity or recovery fields have been added to the existing Kafka telemetry schema.
+
+Alert lifecycle state is maintained in memory during a simulator run and is not persisted to Snowflake.
+
+The product-specific reference ranges remain approved for prototype, simulation and integration-testing use only. They are not certified production food-safety limits.
+
+## 9. Conclusion
 
 The Python IoT simulator currently implements a nine-field telemetry event containing sensor readings, container identification, UTC timestamps and simulated geographic coordinates.
 
