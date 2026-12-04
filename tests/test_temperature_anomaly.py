@@ -335,3 +335,43 @@ def test_monitor_configuration_is_validated():
         TemperatureAnomalyMonitor(recovery_hysteresis_c=-0.1)
     with pytest.raises(ValueError, match="max_telemetry_gap_seconds"):
         TemperatureAnomalyMonitor(max_telemetry_gap_seconds=float("inf"))
+def test_rate_of_change_rearms_after_telemetry_gap(product_reference):
+    monitor = TemperatureAnomalyMonitor(
+        max_rate_of_change_c_per_second=0.1,
+        max_telemetry_gap_seconds=10,
+    )
+
+    monitor.process_event(
+        make_event(START, temperature=2.0),
+        product_reference,
+    )
+
+    first = monitor.process_event(
+        make_event(START + timedelta(seconds=5), temperature=3.0),
+        product_reference,
+    )
+
+    assert any(
+        item["anomaly_type"] == "TEMP_RATE_OF_CHANGE"
+        for item in first
+    )
+
+    gap = monitor.process_event(
+        make_event(START + timedelta(seconds=20), temperature=4.0),
+        product_reference,
+    )
+
+    assert any(
+        item["anomaly_type"] == "TEMP_DATA_QUALITY"
+        for item in gap
+    )
+
+    renewed = monitor.process_event(
+        make_event(START + timedelta(seconds=25), temperature=5.0),
+        product_reference,
+    )
+
+    assert any(
+        item["anomaly_type"] == "TEMP_RATE_OF_CHANGE"
+        for item in renewed
+    )

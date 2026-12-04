@@ -206,6 +206,8 @@ class TemperatureAnomalyMonitor:
                         self._max_telemetry_gap_seconds
                     ),
                 }, events)
+                # A telemetry gap ends the previous rate-change observation streak.
+                self._rate_change_active.discard(container_id)
 
         if (
             previous is not None
