@@ -1,4 +1,3 @@
-
 import json
 import math
 import time
@@ -34,6 +33,7 @@ from simulator.container_generator import create_containers
 from simulator.data_validator import validate_event
 from simulator.alert_evaluator import evaluate_sensor_alerts
 from simulator.alert_lifecycle import AlertLifecycleManager
+from simulator.temperature_anomaly import TemperatureAnomalyMonitor
 from simulator.simulation_metadata import (
     load_product_references_for_containers,
 )
@@ -285,6 +285,13 @@ def main():
     # Maintain alert states throughout this simulator run.
     alert_lifecycle = AlertLifecycleManager()
 
+    # Track sustained temperature excursions independently per container.
+    temperature_anomaly_monitor = TemperatureAnomalyMonitor(
+        sustained_duration_seconds=60.0,
+        recovery_hysteresis_c=0.5,
+        max_telemetry_gap_seconds=10.0,
+    )
+
     try:
         # Start fault schedules after the Kafka producer is ready.
         run_started_at = simulation_clock.now()
@@ -370,9 +377,7 @@ def main():
         print("Press CTRL+C to stop.\n")
 
         while MAX_EVENTS is None or events_generated < MAX_EVENTS:
-
             for container_id in containers:
-
                 if (
                     MAX_EVENTS is not None
                     and events_generated >= MAX_EVENTS
@@ -403,26 +408,63 @@ def main():
 
                 if is_valid:
                     # Retrieve the reference assigned to this container.
-                    product_reference = product_references.get(
-                        container_id
-                    )
+                    product_reference = product_references.get(container_id)
 
                     if product_reference is not None:
-                        # Evaluate this event against product-specific ranges.
-                        alert_result = evaluate_sensor_alerts(
+                        # Detect sustained temperature anomalies.
+                        temperature_anomaly_events = (
+                            temperature_anomaly_monitor.process_event(
+                                event_data,
+                                product_reference,
+                            )
+                        )
+
+                        # Evaluate product-specific temperature and humidity limits.
+                        base_alert_result = evaluate_sensor_alerts(
                             event_data,
                             product_reference,
                         )
 
-                        # Update the alert state for this container.
+                        # Preserve humidity alerts from the existing evaluator.
+                        effective_alerts = [
+                            alert
+                            for alert in base_alert_result["alerts"]
+                            if alert["parameter"] != "temperature_c"
+                        ]
+
+                        # Keep temperature alerts active until hysteresis recovery.
+                        latched_temperature_alert = (
+                            temperature_anomaly_monitor.get_active_temperature_alert(
+                                container_id
+                            )
+                        )
+
+                        if latched_temperature_alert is not None:
+                            effective_alerts.append(latched_temperature_alert)
+
+                        alert_result = {
+                            "status": (
+                                "WARNING" if effective_alerts else "NORMAL"
+                            ),
+                            "alert_count": len(effective_alerts),
+                            "alerts": effective_alerts,
+                        }
+
+                        # Update the existing NEW / ONGOING / RECOVERED lifecycle.
                         transitions = alert_lifecycle.process_event(
                             event_data,
                             alert_result,
                         )
 
-                        # Print only meaningful lifecycle transitions.
-                        for transition in transitions:
+                        # Print newly detected temperature anomalies.
+                        for anomaly in temperature_anomaly_events:
+                            print(
+                                "TEMPERATURE ANOMALY: "
+                                + json.dumps(anomaly, indent=4)
+                            )
 
+                        # Print meaningful lifecycle transitions.
+                        for transition in transitions:
                             if transition["status"] == "NEW":
                                 print(
                                     f"NEW ALERT [{container_id}] "
@@ -443,8 +485,8 @@ def main():
                                     f"{transition['recovery_value']:.2f}"
                                 )
 
-                    # Publish valid telemetry regardless of whether
-                    # an alert was generated.
+                    # Publish every valid telemetry event, even when no
+                    # product reference is available.
                     metadata = producer.send_event(event_data)
                     events_published += 1
 
@@ -455,6 +497,7 @@ def main():
                     print(f"Offset: {metadata.offset}\n")
 
                 else:
+                    # Invalid events are not evaluated or published.
                     print(f"Invalid event: {message}")
 
             if (

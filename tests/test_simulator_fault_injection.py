@@ -97,11 +97,25 @@ def test_main_passes_active_fault_injector_to_event_builder(monkeypatch):
     class FakeAlertLifecycleManager:
         def process_event(self, event, alert_result):
             return []
+    class FakeTemperatureAnomalyMonitor:
+        def __init__(self, **kwargs):
+            pass
+
+        def process_event(self, event, product_reference):
+            return []
+
+        def get_active_temperature_alert(self, container_id):
+            return None
 
     monkeypatch.setattr(
         simulator,
         "AlertLifecycleManager",
         FakeAlertLifecycleManager,
+    )
+    monkeypatch.setattr(
+        simulator,
+        "TemperatureAnomalyMonitor",
+        FakeTemperatureAnomalyMonitor,
     )
     reference = apple_reference()
     captured = []

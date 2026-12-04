@@ -212,14 +212,32 @@ def test_simulator_closes_producer_when_publishing_fails(monkeypatch):
 
 
 def test_simulator_passes_correct_product_reference(monkeypatch):
+    anomaly_calls = []
     class FakeAlertLifecycleManager:
         def process_event(self, event, alert_result):
             return []
+    class FakeTemperatureAnomalyMonitor:
+        def __init__(self, **kwargs):
+            pass
+
+        def process_event(self, event, product_reference):
+            anomaly_calls.append(
+                (event["container_id"], product_reference)
+            )
+            return []
+
+        def get_active_temperature_alert(self, container_id):
+            return None
 
     monkeypatch.setattr(
         simulator,
         "AlertLifecycleManager",
         FakeAlertLifecycleManager,
+    )
+    monkeypatch.setattr(
+        simulator,
+        "TemperatureAnomalyMonitor",
+        FakeTemperatureAnomalyMonitor,
     )
     apple_reference = object()
     banana_reference = object()
@@ -301,6 +319,10 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         ("CONT001", apple_reference),
         ("CONT002", banana_reference),
     ]
+    assert anomaly_calls == [
+        ("CONT001", apple_reference),
+        ("CONT002", banana_reference),
+    ]
 
 def test_metadata_failure_prevents_kafka_connection(monkeypatch):
     producer_attempts = []
@@ -331,3 +353,125 @@ def test_metadata_failure_prevents_kafka_connection(monkeypatch):
         simulator.main()
 
     assert producer_attempts == []
+
+def test_main_emits_sustained_temperature_anomaly_and_preserves_telemetry_schema(
+    monkeypatch, capsys
+):
+    from datetime import datetime, timedelta, timezone
+
+    from simulator.product_reference import ProductReference
+
+    published_events = []
+    event_number = 0
+
+    reference = ProductReference(
+        product_name="Apple",
+        product_stage_or_variety="Fresh",
+        recommended_temp_min_c=-1.0,
+        recommended_temp_max_c=4.0,
+        best_temp_c=2.0,
+        humidity_min_pct=90.0,
+        humidity_max_pct=95.0,
+        shelf_life_min_hours=120.0,
+        shelf_life_max_hours=240.0,
+        data_source="Integration test",
+    )
+
+    base_time = datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc)
+
+    class FakeProducer:
+        def send_event(self, event):
+            published_events.append(dict(event))
+            return SimpleNamespace(
+                topic="container_sensor_telemetry",
+                partition=0,
+                offset=len(published_events) - 1,
+            )
+
+        def close(self):
+            pass
+
+    def generate_event(
+        container_id,
+        product_reference=None,
+        fault_injector=None,
+    ):
+        nonlocal event_number
+        event_number += 1
+
+        timestamp = base_time + timedelta(
+            seconds=(event_number - 1) * 5
+        )
+
+        return {
+            "event_id": f"TEST-{event_number:03d}",
+            "container_id": container_id,
+            "timestamp": timestamp.isoformat().replace("+00:00", "Z"),
+            "temperature_c": 8.0,
+            "humidity_pct": 92.0,
+            "vibration_g": 0.1,
+            "latitude": 28.6139,
+            "longitude": 77.2090,
+            "source_type": "synthetic_simulated",
+        }
+
+    monkeypatch.setattr(simulator, "MAX_EVENTS", 13)
+    monkeypatch.setattr(
+        simulator, "create_containers", lambda: ["CONT001"]
+    )
+    monkeypatch.setattr(
+        simulator,
+        "load_product_references_for_containers",
+        lambda containers: {"CONT001": reference},
+    )
+    monkeypatch.setattr(
+        simulator, "TEMPERATURE_FAULT_ENABLED", False
+    )
+    monkeypatch.setattr(
+        simulator, "HUMIDITY_FAULT_ENABLED", False
+    )
+    monkeypatch.setattr(
+        simulator.simulation_clock, "now", lambda: base_time
+    )
+    monkeypatch.setattr(simulator, "TelemetryProducer", FakeProducer)
+    monkeypatch.setattr(simulator, "build_sensor_event", generate_event)
+    monkeypatch.setattr(simulator, "event_to_dict", lambda event: event)
+    monkeypatch.setattr(
+        simulator, "validate_event", lambda event: (True, "Valid")
+    )
+    monkeypatch.setattr(
+        simulator.time, "sleep", lambda seconds: None
+    )
+
+    simulator.main()
+
+    output = capsys.readouterr().out
+
+    # Thirteen readings span 60 seconds at five-second intervals.
+    assert len(published_events) == 13
+
+    # The sustained anomaly must be emitted through simulator.main().
+    assert "TEMP_HIGH_SUSTAINED" in output
+    assert '"status": "SUSTAINED"' in output
+
+    # Only one initial temperature notification should be generated.
+    assert output.count(
+        "NEW ALERT [CONT001] temperature_c"
+    ) == 1
+
+    # The anomaly monitor must not add fields to Kafka telemetry.
+    expected_fields = {
+        "event_id",
+        "container_id",
+        "timestamp",
+        "temperature_c",
+        "humidity_pct",
+        "vibration_g",
+        "latitude",
+        "longitude",
+        "source_type",
+    }
+
+    for event in published_events:
+        assert set(event) == expected_fields
+        assert "anomaly_type" not in event
