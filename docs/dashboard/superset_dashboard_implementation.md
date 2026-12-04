@@ -444,6 +444,56 @@ A missing displayed timestamp is not evidence that an alert has never run.
 No new alert execution or email delivery test was performed during the
 3 December inspection.
 
+#### Container alert calculation review — 4 December 2026
+
+This review documents the calculation semantics of the two previously
+inspected container alert queries. It is a SQL-logic review based on the
+configured query text, not a new execution or delivery test.
+
+**Container Data Quality Alert**
+
+The configured calculation counts mart rows where temperature, humidity
+and event timestamp are all non-null, divides by the total mart row count,
+and returns a percentage.
+
+- The result is an aggregate across the mart, not a per-container score.
+- It checks non-null completeness only; it does not establish valid sensor
+  ranges, event uniqueness, timestamp correctness or expected reading
+  frequency.
+- When the mart has zero rows, `NULLIF(COUNT(*), 0)` makes the denominator
+  NULL and the calculated percentage is NULL.
+- A high aggregate percentage can conceal a container with substantially
+  poorer completeness.
+
+**AtmoSync Data Freshness Alert**
+
+The configured calculation uses the maximum `INGESTED_AT` in the mart and
+compares its age with the current timestamp.
+
+- The result represents the newest ingestion timestamp across the mart,
+  not the freshness of every container.
+- A recently ingested row for one container can make the aggregate age
+  appear fresh while another container has older data.
+- If the mart is empty, `MAX(INGESTED_AT)` is NULL and the calculated age
+  is NULL.
+- The configured threshold is greater than 24 hours; its operational
+  suitability still requires owner approval.
+
+**Read-only validation cases required before acceptance**
+
+1. Check the query result when the mart contains zero rows.
+2. Check whether incomplete rows are reflected correctly in the aggregate
+   data-quality percentage.
+3. Compare aggregate data quality with completeness grouped by container.
+4. Compare aggregate freshness with the latest ingestion timestamp for
+   each container.
+5. Confirm how Superset handles a NULL query result for each alert.
+6. Obtain approval for the metric definitions, thresholds, expected scope
+   and notification behaviour.
+
+No SQL was executed and no alert configuration was changed during this
+review. These cases remain pending validation and owner decisions.
+
 #### Alert review limitations
 
 The inspection recorded configured sources, conditions, schedules,
@@ -612,7 +662,7 @@ new production validation, a production refresh, or publication approval.
 | Freshness KPI | Historical dashboard and SQL freshness observations differed | Confirm source relation, timestamp column, filters, calculation and expected scope | BI developer and data owner | REVIEW REQUIRED |
 | Data-quality KPI | Historical displayed value was 100% | Approve metric definition, denominator, exclusions and alert threshold | Data-quality and project owners | REVIEW REQUIRED |
 | Sampling consistency | Historical interval distribution was measured using a provisional 5 to less than 10 second band | Approve expected cadence, tolerance, downtime and missing-data treatment | Telemetry/model owners | REVIEW REQUIRED |
-| Alert configurations | Data Quality and Data Freshness executions were checked; Coffee Price Spike manual execution succeeded | Review operational thresholds, recipients, execution history and notification expectations | BI developer and project owners | REVIEW REQUIRED |
+| Alert configurations | Eight active configurations inventoried on 3 December; historical execution evidence exists for Data Quality, Data Freshness and Coffee Price Spike. Container SQL logic reviewed on 4 December | Validate empty-mart NULL handling, per-container completeness and freshness visibility, thresholds, execution history and notification behaviour | BI developer and project owners; Superset alert owner | REVIEW REQUIRED |
 | Spoilage metadata coverage | Historical production inspection found metadata only for TEST_SPOILAGE_001 | Supply and validate metadata for expected operational containers | Metadata/pipeline owner | BLOCKED |
 | Spoilage model assumptions | Humidity, observation intervals, metadata selection and incomplete coverage were reviewed | Obtain explicit model-owner decisions and validate revised assumptions if applicable | dbt/model owner | BLOCKED |
 | Source-to-mart reconciliation | Historical raw/staging discrepancy and mart coverage were investigated | Repeat row-count, deduplication, uniqueness, coverage and freshness checks after an approved refresh | Pipeline and dbt/model owners; BI evidence support | NOT REVALIDATED |
