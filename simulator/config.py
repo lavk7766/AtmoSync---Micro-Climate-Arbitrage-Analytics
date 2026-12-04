@@ -24,6 +24,26 @@ TEMPERATURE_RANGE = (2.0, 10.0)
 HUMIDITY_RANGE = (40.0, 90.0)
 VIBRATION_RANGE = (0.0, 1.0)
 
+# Temperature anomaly monitoring
+# Prototype engineering defaults; not certified food-safety limits.
+
+# Continuous time outside the product-specific temperature range
+# before a sustained anomaly is emitted.
+TEMPERATURE_ANOMALY_SUSTAINED_DURATION_SECONDS = 60.0
+
+# Temperature must return this far inside the product range
+# before the active temperature alert is recovered.
+TEMPERATURE_ANOMALY_RECOVERY_HYSTERESIS_C = 0.5
+
+# A larger interval between telemetry events breaks the
+# continuity of a sustained-temperature observation.
+TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS = 10.0
+
+# Optional rate-of-change detection.
+# Keep disabled until a suitable baseline is established.
+TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND = None
+
+
 # Event settings
 SOURCE_TYPE = "synthetic_simulated"
 # Scheduled temperature fault injection.

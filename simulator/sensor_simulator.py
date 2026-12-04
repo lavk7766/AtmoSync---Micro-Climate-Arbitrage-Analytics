@@ -16,6 +16,10 @@ from simulator.config import (
     HUMIDITY_FAULT_START_DELAY_SECONDS,
     HUMIDITY_FAULT_DURATION_SECONDS,
     HUMIDITY_FAULT_VALUE_PCT,
+    TEMPERATURE_ANOMALY_SUSTAINED_DURATION_SECONDS,
+    TEMPERATURE_ANOMALY_RECOVERY_HYSTERESIS_C,
+    TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS,
+    TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND,
 )
 
 from simulator.event_builder import build_sensor_event, event_to_dict
@@ -285,12 +289,20 @@ def main():
     # Maintain alert states throughout this simulator run.
     alert_lifecycle = AlertLifecycleManager()
 
-    # Track sustained temperature excursions independently per container.
     temperature_anomaly_monitor = TemperatureAnomalyMonitor(
-        sustained_duration_seconds=60.0,
-        recovery_hysteresis_c=0.5,
-        max_telemetry_gap_seconds=10.0,
-    )
+    sustained_duration_seconds=(
+        TEMPERATURE_ANOMALY_SUSTAINED_DURATION_SECONDS
+    ),
+    recovery_hysteresis_c=(
+        TEMPERATURE_ANOMALY_RECOVERY_HYSTERESIS_C
+    ),
+    max_telemetry_gap_seconds=(
+        TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS
+    ),
+    max_rate_of_change_c_per_second=(
+        TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND
+    ),
+)
 
     try:
         # Start fault schedules after the Kafka producer is ready.
