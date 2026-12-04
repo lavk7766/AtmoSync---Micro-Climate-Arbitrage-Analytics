@@ -475,3 +475,114 @@ def test_main_emits_sustained_temperature_anomaly_and_preserves_telemetry_schema
     for event in published_events:
         assert set(event) == expected_fields
         assert "anomaly_type" not in event
+
+def test_main_keeps_temperature_alert_active_until_hysteresis_recovery(
+    monkeypatch, capsys
+):
+    from datetime import datetime, timedelta, timezone
+
+    from simulator.product_reference import ProductReference
+
+    published_events = []
+    readings = [5.0, 3.8, 3.5]
+    event_number = 0
+    base_time = datetime(2026, 12, 4, 10, 0, tzinfo=timezone.utc)
+
+    reference = ProductReference(
+        product_name="Apple",
+        product_stage_or_variety="Fresh",
+        recommended_temp_min_c=-1.0,
+        recommended_temp_max_c=4.0,
+        best_temp_c=2.0,
+        humidity_min_pct=90.0,
+        humidity_max_pct=95.0,
+        shelf_life_min_hours=120.0,
+        shelf_life_max_hours=240.0,
+        data_source="Integration test",
+    )
+
+    class FakeProducer:
+        def send_event(self, event):
+            published_events.append(dict(event))
+            return SimpleNamespace(
+                topic="container_sensor_telemetry",
+                partition=0,
+                offset=len(published_events) - 1,
+            )
+
+        def close(self):
+            pass
+
+    def generate_event(
+        container_id,
+        product_reference=None,
+        fault_injector=None,
+    ):
+        nonlocal event_number
+
+        timestamp = base_time + timedelta(seconds=event_number * 5)
+
+        event = {
+            "event_id": f"RECOVERY-{event_number:03d}",
+            "container_id": container_id,
+            "timestamp": timestamp.isoformat().replace("+00:00", "Z"),
+            "temperature_c": readings[event_number],
+            "humidity_pct": 92.0,
+            "vibration_g": 0.1,
+            "latitude": 28.6139,
+            "longitude": 77.2090,
+            "source_type": "synthetic_simulated",
+        }
+
+        event_number += 1
+        return event
+
+    monkeypatch.setattr(simulator, "MAX_EVENTS", 3)
+    monkeypatch.setattr(
+        simulator, "create_containers", lambda: ["CONT001"]
+    )
+    monkeypatch.setattr(
+        simulator,
+        "load_product_references_for_containers",
+        lambda containers: {"CONT001": reference},
+    )
+    monkeypatch.setattr(
+        simulator, "TEMPERATURE_FAULT_ENABLED", False
+    )
+    monkeypatch.setattr(
+        simulator, "HUMIDITY_FAULT_ENABLED", False
+    )
+    monkeypatch.setattr(
+        simulator.simulation_clock, "now", lambda: base_time
+    )
+    monkeypatch.setattr(simulator, "TelemetryProducer", FakeProducer)
+    monkeypatch.setattr(simulator, "build_sensor_event", generate_event)
+    monkeypatch.setattr(simulator, "event_to_dict", lambda event: event)
+    monkeypatch.setattr(
+        simulator, "validate_event", lambda event: (True, "Valid")
+    )
+    monkeypatch.setattr(
+        simulator.time, "sleep", lambda seconds: None
+    )
+
+    simulator.main()
+
+    output = capsys.readouterr().out
+
+    assert len(published_events) == 3
+
+    # The initial breach generates exactly one NEW notification.
+    assert output.count(
+        "NEW ALERT [CONT001] temperature_c"
+    ) == 1
+
+    # Returning to 3.8 C must not recover the alert prematurely.
+    assert output.count(
+        "ALERT RECOVERED [CONT001] temperature_c"
+    ) == 1
+
+    # Recovery happens only at the configured 3.5 C margin.
+    assert "reading returned to 3.50" in output
+
+    # This short excursion must not become a sustained anomaly.
+    assert "TEMP_HIGH_SUSTAINED" not in output
