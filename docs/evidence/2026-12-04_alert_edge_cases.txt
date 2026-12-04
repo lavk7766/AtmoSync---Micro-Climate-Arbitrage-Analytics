@@ -1,0 +1,22 @@
+┌─────────────────────┬───────────────┬─────────────┬─────────────────┐
+│      scenario       │ temperature_c │ gap_seconds │ proposed_status │
+│       varchar       │    double     │   double    │     varchar     │
+├─────────────────────┼───────────────┼─────────────┼─────────────────┤
+│ HYSTERESIS_BOUNDARY │           3.8 │         5.0 │ ACTIVE          │
+│ LONG_TELEMETRY_GAP  │           8.0 │        20.0 │ INTERRUPTED     │
+│ MISSING_TEMPERATURE │          NULL │         5.0 │ UNKNOWN_SENSOR  │
+│ NORMAL_READING      │           2.0 │         5.0 │ NORMAL          │
+│ ONGOING_BREACH      │           8.0 │         5.0 │ ACTIVE          │
+│ VALID_RECOVERY      │           3.4 │         5.0 │ RECOVERED       │
+└─────────────────────┴───────────────┴─────────────┴─────────────────┘
+
+PASS: MISSING_TEMPERATURE | Expected=UNKNOWN_SENSOR | Actual=UNKNOWN_SENSOR
+PASS: LONG_TELEMETRY_GAP | Expected=INTERRUPTED | Actual=INTERRUPTED
+PASS: HYSTERESIS_BOUNDARY | Expected=ACTIVE | Actual=ACTIVE
+PASS: VALID_RECOVERY | Expected=RECOVERED | Actual=RECOVERED
+PASS: ONGOING_BREACH | Expected=ACTIVE | Actual=ACTIVE
+PASS: NORMAL_READING | Expected=NORMAL | Actual=NORMAL
+
+TOTAL: 6
+PASSED: 6
+FAILED: 0
