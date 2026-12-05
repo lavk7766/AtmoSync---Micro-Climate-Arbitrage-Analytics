@@ -229,6 +229,17 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         def get_active_temperature_alert(self, container_id):
             return None
 
+    class FakeHumidityAnomalyMonitor:
+        def __init__(self, **kwargs):
+            pass
+
+
+        def process_event(self, event, product_reference):
+            return []
+
+        def get_active_humidity_alert(self, container_id):
+            return None
+
     monkeypatch.setattr(
         simulator,
         "AlertLifecycleManager",
@@ -239,11 +250,26 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         "TemperatureAnomalyMonitor",
         FakeTemperatureAnomalyMonitor,
     )
+    monkeypatch.setattr(
+    simulator,
+    "HumidityAnomalyMonitor",
+    FakeHumidityAnomalyMonitor,
+    )
     apple_reference = object()
     banana_reference = object()
 
     loader_calls = []
     event_calls = []
+
+    class FakeHumidityAnomalyMonitor:
+        def __init__(self, **kwargs):
+            pass
+
+        def process_event(self, event, product_reference):
+            return []
+
+        def get_active_humidity_alert(self, container_id):
+            return None
 
     class FakeProducer:
         def send_event(self, event):
@@ -586,3 +612,130 @@ def test_main_keeps_temperature_alert_active_until_hysteresis_recovery(
 
     # This short excursion must not become a sustained anomaly.
     assert "TEMP_HIGH_SUSTAINED" not in output
+
+def test_main_emits_sustained_humidity_anomaly_and_preserves_telemetry_schema(
+    monkeypatch, capsys
+):
+    from datetime import datetime, timedelta, timezone
+
+    from simulator.product_reference import ProductReference
+
+    published_events = []
+    event_number = 0
+
+    reference = ProductReference(
+        product_name="Apple",
+        product_stage_or_variety="Fresh",
+        recommended_temp_min_c=-1.0,
+        recommended_temp_max_c=4.0,
+        best_temp_c=2.0,
+        humidity_min_pct=90.0,
+        humidity_max_pct=95.0,
+        shelf_life_min_hours=120.0,
+        shelf_life_max_hours=240.0,
+        data_source="Integration test",
+    )
+
+    base_time = datetime(
+        2026, 12, 5, 10, 0, tzinfo=timezone.utc
+    )
+
+    class FakeProducer:
+        def send_event(self, event):
+            published_events.append(dict(event))
+            return SimpleNamespace(
+                topic="container_sensor_telemetry",
+                partition=0,
+                offset=len(published_events) - 1,
+            )
+
+        def close(self):
+            pass
+
+    def generate_event(
+        container_id,
+        product_reference=None,
+        fault_injector=None,
+        humidity_fault_injector=None,
+    ):
+        nonlocal event_number
+
+        timestamp = base_time + timedelta(
+            seconds=event_number * 5
+        )
+
+        event = {
+            "event_id": f"HUMIDITY-{event_number:03d}",
+            "container_id": container_id,
+            "timestamp": timestamp.isoformat().replace("+00:00", "Z"),
+            "temperature_c": 2.0,
+            "humidity_pct": 97.0,
+            "vibration_g": 0.1,
+            "latitude": 28.6139,
+            "longitude": 77.2090,
+            "source_type": "synthetic_simulated",
+        }
+
+        event_number += 1
+        return event
+
+    monkeypatch.setattr(simulator, "MAX_EVENTS", 13)
+    monkeypatch.setattr(
+        simulator, "create_containers", lambda: ["CONT001"]
+    )
+    monkeypatch.setattr(
+        simulator,
+        "load_product_references_for_containers",
+        lambda containers: {"CONT001": reference},
+    )
+    monkeypatch.setattr(
+        simulator, "TEMPERATURE_FAULT_ENABLED", False
+    )
+    monkeypatch.setattr(
+        simulator, "HUMIDITY_FAULT_ENABLED", False
+    )
+    monkeypatch.setattr(
+        simulator.simulation_clock, "now", lambda: base_time
+    )
+    monkeypatch.setattr(simulator, "TelemetryProducer", FakeProducer)
+    monkeypatch.setattr(simulator, "build_sensor_event", generate_event)
+    monkeypatch.setattr(simulator, "event_to_dict", lambda event: event)
+    monkeypatch.setattr(
+        simulator, "validate_event", lambda event: (True, "Valid")
+    )
+    monkeypatch.setattr(
+        simulator.time, "sleep", lambda seconds: None
+    )
+
+    simulator.main()
+
+    output = capsys.readouterr().out
+
+    # Thirteen readings span 60 simulated seconds.
+    assert len(published_events) == 13
+
+    # The simulator must emit a sustained humidity anomaly.
+    assert "HUMIDITY_HIGH_SUSTAINED" in output
+    assert '"status": "SUSTAINED"' in output
+
+    # The initial humidity alert should be notified only once.
+    assert output.count(
+        "NEW ALERT [CONT001] humidity_pct"
+    ) == 1
+
+    # The original Kafka telemetry schema must remain unchanged.
+    expected_fields = {
+        "event_id",
+        "container_id",
+        "timestamp",
+        "temperature_c",
+        "humidity_pct",
+        "vibration_g",
+        "latitude",
+        "longitude",
+        "source_type",
+    }
+
+    for event in published_events:
+        assert set(event) == expected_fields
+        assert "anomaly_type" not in event

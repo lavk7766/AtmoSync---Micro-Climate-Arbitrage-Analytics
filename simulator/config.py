@@ -42,6 +42,17 @@ TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS = 10.0
 # Optional rate-of-change detection.
 # Keep disabled until a suitable baseline is established.
 TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND = None
+# Humidity anomaly monitoring
+# Prototype engineering defaults; not certified storage or food-safety limits.
+
+# Continuous time outside the product-specific humidity range
+# before a sustained anomaly is emitted.
+HUMIDITY_ANOMALY_SUSTAINED_DURATION_SECONDS = 60.0
+
+# Humidity must return this far inside the product reference range
+# before the active humidity alert is recovered.
+# The monitor caps this margin at half the product's humidity range.
+HUMIDITY_ANOMALY_RECOVERY_HYSTERESIS_PCT = 1.0
 
 
 # Event settings

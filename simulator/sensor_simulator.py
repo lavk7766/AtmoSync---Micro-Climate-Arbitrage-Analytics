@@ -3,8 +3,10 @@ import math
 import time
 from datetime import timedelta
 
+from simulator import product_reference
 from simulator.config import (
     SIMULATION_INTERVAL_SECONDS,
+    SIMULATION_TIME_MULTIPLIER,
     MAX_EVENTS,
     TEMPERATURE_FAULT_ENABLED,
     TEMPERATURE_FAULT_CONTAINER_ID,
@@ -20,6 +22,8 @@ from simulator.config import (
     TEMPERATURE_ANOMALY_RECOVERY_HYSTERESIS_C,
     TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS,
     TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND,
+    HUMIDITY_ANOMALY_SUSTAINED_DURATION_SECONDS,
+    HUMIDITY_ANOMALY_RECOVERY_HYSTERESIS_PCT,
 )
 
 from simulator.event_builder import build_sensor_event, event_to_dict
@@ -38,9 +42,11 @@ from simulator.data_validator import validate_event
 from simulator.alert_evaluator import evaluate_sensor_alerts
 from simulator.alert_lifecycle import AlertLifecycleManager
 from simulator.temperature_anomaly import TemperatureAnomalyMonitor
+from simulator.humidity_anomaly import HumidityAnomalyMonitor
 from simulator.simulation_metadata import (
     load_product_references_for_containers,
 )
+from tests.test_temperature_anomaly import product_reference
 from kafka_client.producer import TelemetryProducer
 
 
@@ -303,6 +309,17 @@ def main():
         TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND
     ),
 )
+    humidity_anomaly_monitor = HumidityAnomalyMonitor(
+    sustained_duration_seconds=(
+        HUMIDITY_ANOMALY_SUSTAINED_DURATION_SECONDS
+    ),
+    recovery_hysteresis_pct=(
+        HUMIDITY_ANOMALY_RECOVERY_HYSTERESIS_PCT
+    ),
+    max_telemetry_gap_seconds=(
+        TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS
+    ),
+)
 
     try:
         # Start fault schedules after the Kafka producer is ready.
@@ -422,29 +439,38 @@ def main():
                     # Retrieve the reference assigned to this container.
                     product_reference = product_references.get(container_id)
 
+
                     if product_reference is not None:
                         # Detect sustained temperature anomalies.
                         temperature_anomaly_events = (
                             temperature_anomaly_monitor.process_event(
+                                    event_data,
+                                    product_reference,
+                                )
+                            )
+
+                        # Detect sustained humidity anomalies.
+                        humidity_anomaly_events = (
+                            humidity_anomaly_monitor.process_event(
                                 event_data,
                                 product_reference,
+                                )
                             )
-                        )
 
-                        # Evaluate product-specific temperature and humidity limits.
+                        # Evaluate immediate product-specific limits.
                         base_alert_result = evaluate_sensor_alerts(
                             event_data,
                             product_reference,
                         )
 
-                        # Preserve humidity alerts from the existing evaluator.
-                        effective_alerts = [
-                            alert
+                        # Begin with immediate alerts from the evaluator.
+                        effective_alerts_by_parameter = {
+                            alert["parameter"]: alert
                             for alert in base_alert_result["alerts"]
-                            if alert["parameter"] != "temperature_c"
-                        ]
+                        }
 
-                        # Keep temperature alerts active until hysteresis recovery.
+                        # Stateful temperature monitoring controls
+                        # the temperature alert and its recovery.
                         latched_temperature_alert = (
                             temperature_anomaly_monitor.get_active_temperature_alert(
                                 container_id
@@ -452,7 +478,36 @@ def main():
                         )
 
                         if latched_temperature_alert is not None:
-                            effective_alerts.append(latched_temperature_alert)
+                            effective_alerts_by_parameter[
+                                "temperature_c"
+                            ] = latched_temperature_alert
+                        else:
+                            effective_alerts_by_parameter.pop(
+                                "temperature_c",
+                                None,
+                            )
+
+                        # Stateful humidity monitoring controls
+                        # the humidity alert and its recovery.
+                        latched_humidity_alert = (
+                            humidity_anomaly_monitor.get_active_humidity_alert(
+                                container_id
+                            )
+                        )
+
+                        if latched_humidity_alert is not None:
+                            effective_alerts_by_parameter[
+                                "humidity_pct"
+                            ] = latched_humidity_alert
+                        else:
+                            effective_alerts_by_parameter.pop(
+                                "humidity_pct",
+                                None,
+                            )
+
+                        effective_alerts = list(
+                            effective_alerts_by_parameter.values()
+                        )
 
                         alert_result = {
                             "status": (
@@ -462,7 +517,7 @@ def main():
                             "alerts": effective_alerts,
                         }
 
-                        # Update the existing NEW / ONGOING / RECOVERED lifecycle.
+                        # Update NEW / ONGOING / RECOVERED lifecycle.
                         transitions = alert_lifecycle.process_event(
                             event_data,
                             alert_result,
@@ -472,6 +527,13 @@ def main():
                         for anomaly in temperature_anomaly_events:
                             print(
                                 "TEMPERATURE ANOMALY: "
+                                + json.dumps(anomaly, indent=4)
+                            )
+
+                        # Print newly detected humidity anomalies.
+                        for anomaly in humidity_anomaly_events:
+                            print(
+                                "HUMIDITY ANOMALY: "
                                 + json.dumps(anomaly, indent=4)
                             )
 
@@ -490,15 +552,13 @@ def main():
                                 )
 
                             elif transition["status"] == "RECOVERED":
-                                print(
-                                    f"ALERT RECOVERED [{container_id}] "
-                                    f"{transition['parameter']}: "
-                                    f"reading returned to "
-                                    f"{transition['recovery_value']:.2f}"
-                                )
+                                    print(
+                                        f"ALERT RECOVERED [{container_id}] "
+                                        f"{transition['parameter']}: "
+                                        f"reading returned to "
+                                        f"{transition['recovery_value']:.2f}"
+                                    )
 
-                    # Publish every valid telemetry event, even when no
-                    # product reference is available.
                     metadata = producer.send_event(event_data)
                     events_published += 1
 
@@ -519,7 +579,12 @@ def main():
                 print("\nConfigured event limit reached.")
                 break
 
-            time.sleep(SIMULATION_INTERVAL_SECONDS)
+            # Keep the configured idle interval consistent with simulated time.
+        real_sleep_seconds = (
+            SIMULATION_INTERVAL_SECONDS / SIMULATION_TIME_MULTIPLIER
+            )
+
+        time.sleep(real_sleep_seconds)
 
     except KeyboardInterrupt:
         print("\nAtmoSync Simulator Stopped.")
