@@ -1,3 +1,4 @@
+import base64
 import json
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -163,7 +164,7 @@ def test_valid_message_is_processed_and_committed(
 
 
 def test_malformed_json_is_rejected_without_stopping(
-    monkeypatch, capsys
+    monkeypatch, capsys,tmp_path
 ):
     messages = [
         create_test_message(200, b"{invalid json"),
@@ -172,6 +173,12 @@ def test_malformed_json_is_rejected_without_stopping(
             create_valid_telemetry_payload("test-002", "CONT002")
         ),
     ]
+    rejected_file = tmp_path / "rejected.jsonl"
+    monkeypatch.setattr(
+        consumer_module,
+        "REJECTED_MESSAGES_FILE",
+        rejected_file,
+    )
 
     mock_consumer = create_mock_consumer([
         create_batch(messages)
@@ -489,7 +496,7 @@ def test_offset_commit_does_not_retry_permanent_error(
     consumer.commit.assert_called_once()
     sleep.assert_not_called()
 def test_invalid_telemetry_json_is_rejected_and_committed(
-    monkeypatch, capsys
+    monkeypatch, capsys,tmp_path
 ):
     event = {
         "event_id": "invalid-001",
@@ -506,6 +513,12 @@ def test_invalid_telemetry_json_is_rejected_and_committed(
     message = create_test_message(
         600,
         json.dumps(event).encode("utf-8"),
+    )
+    rejected_file = tmp_path / "rejected.jsonl"
+    monkeypatch.setattr(
+        consumer_module,
+        "REJECTED_MESSAGES_FILE",
+        rejected_file,
     )
 
     mock_consumer = create_mock_consumer([
@@ -531,3 +544,206 @@ def test_invalid_telemetry_json_is_rejected_and_committed(
     assert "temperature_c must be numeric" in output
     assert "Messages processed: 0" in output
     assert "Messages rejected: 1" in output
+def test_invalid_utf8_message_is_quarantined_with_original_bytes(
+    monkeypatch, capsys, tmp_path
+):
+    rejected_file = tmp_path / "rejected.jsonl"
+
+    monkeypatch.setattr(
+        consumer_module,
+        "REJECTED_MESSAGES_FILE",
+        rejected_file,
+    )
+
+    original_payload = b"\xff\xfe\x80invalid-utf8"
+
+    message = create_test_message(
+        700,
+        original_payload,
+    )
+    message.timestamp = 1790000000000
+
+    mock_consumer = create_mock_consumer([
+        create_batch([message])
+    ])
+
+    monkeypatch.setattr(
+        consumer_module,
+        "create_consumer",
+        lambda *args, **kwargs: mock_consumer,
+    )
+
+    consumer_module.consume_messages(
+        max_messages=1,
+        group_id="invalid-utf8-test",
+    )
+
+    records = [
+        json.loads(line)
+        for line in rejected_file.read_text(
+            encoding="utf-8"
+        ).splitlines()
+    ]
+
+    assert len(records) == 1
+
+    record = records[0]
+
+    assert record["topic"] == message.topic
+    assert record["partition"] == message.partition
+    assert record["offset"] == message.offset
+    assert record["kafka_timestamp"] == message.timestamp
+
+    assert base64.b64decode(
+        record["key_base64"]
+    ) == message.key
+
+    assert base64.b64decode(
+        record["value_base64"]
+    ) == original_payload
+
+    assert "UTF-8" in record["reason"]
+
+    mock_consumer.commit.assert_called_once()
+
+    output = capsys.readouterr().out
+
+    assert "Messages rejected: 1" in output
+    assert "Messages processed: 0" in output
+
+
+def test_tombstone_message_is_quarantined_before_commit(
+    monkeypatch, capsys, tmp_path
+):
+    rejected_file = tmp_path / "rejected.jsonl"
+
+    monkeypatch.setattr(
+        consumer_module,
+        "REJECTED_MESSAGES_FILE",
+        rejected_file,
+    )
+
+    message = create_test_message(
+        701,
+        None,
+    )
+
+    mock_consumer = create_mock_consumer([
+        create_batch([message])
+    ])
+
+    # The quarantine record must exist before the offset is committed.
+    def verify_quarantine_before_commit(offsets):
+        assert rejected_file.exists()
+
+    mock_consumer.commit.side_effect = (
+        verify_quarantine_before_commit
+    )
+
+    monkeypatch.setattr(
+        consumer_module,
+        "create_consumer",
+        lambda *args, **kwargs: mock_consumer,
+    )
+
+    consumer_module.consume_messages(
+        max_messages=1,
+        group_id="tombstone-test",
+    )
+
+    records = [
+        json.loads(line)
+        for line in rejected_file.read_text(
+            encoding="utf-8"
+        ).splitlines()
+    ]
+
+    assert len(records) == 1
+
+    record = records[0]
+
+    assert record["offset"] == 701
+    assert record["value_base64"] is None
+    assert record["tombstone"] is True
+
+    assert mock_consumer.commit.call_count == 1
+
+    output = capsys.readouterr().out
+
+    assert "Messages rejected: 1" in output
+    assert "Messages processed: 0" in output
+
+
+def test_quarantine_failure_prevents_offset_commit(
+    monkeypatch, capsys
+):
+    message = create_test_message(
+        702,
+        None,
+    )
+
+    mock_consumer = create_mock_consumer([
+        create_batch([message])
+    ])
+
+    def fail_quarantine(*args, **kwargs):
+        raise OSError("Simulated disk write failure")
+
+    monkeypatch.setattr(
+        consumer_module,
+        "create_consumer",
+        lambda *args, **kwargs: mock_consumer,
+    )
+
+    monkeypatch.setattr(
+        consumer_module,
+        "quarantine_message",
+        fail_quarantine,
+    )
+
+    consumer_module.consume_messages(
+        max_messages=1,
+        group_id="quarantine-failure-test",
+    )
+
+    mock_consumer.commit.assert_not_called()
+
+    mock_consumer.close.assert_called_once_with(
+        autocommit=False
+    )
+
+    output = capsys.readouterr().out
+
+    assert "Simulated disk write failure" in output
+
+
+def test_quarantine_preserves_none_key(
+    monkeypatch, tmp_path
+):
+    rejected_file = tmp_path / "rejected.jsonl"
+
+    monkeypatch.setattr(
+        consumer_module,
+        "REJECTED_MESSAGES_FILE",
+        rejected_file,
+    )
+
+    message = create_test_message(
+        703,
+        b"\xffinvalid",
+        key=None,
+    )
+
+    consumer_module.quarantine_message(
+        message,
+        "Invalid UTF-8 in Kafka message",
+    )
+
+    record = json.loads(
+        rejected_file.read_text(encoding="utf-8")
+    )
+
+    assert record["key_base64"] is None
+    assert base64.b64decode(
+        record["value_base64"]
+    ) == b"\xffinvalid"

@@ -1,6 +1,10 @@
 
+import base64
 import json
+import os
 import time
+from pathlib import Path
+
 from simulator.data_validator import validate_event
 from kafka import KafkaConsumer, TopicPartition, OffsetAndMetadata
 from kafka.errors import KafkaError
@@ -13,6 +17,15 @@ from kafka_client.kafka_config import (
     ENABLE_AUTO_COMMIT,
     CONSUMER_RECONNECT_BACKOFF_MS,
     CONSUMER_RECONNECT_BACKOFF_MAX_MS,
+)
+
+
+# Rejected Kafka records are preserved here as JSON Lines.
+# Original keys and values are stored using Base64 encoding.
+REJECTED_MESSAGES_FILE = (
+    Path(__file__).resolve().parents[1]
+    / "logs"
+    / "rejected_kafka_messages.jsonl"
 )
 
 
@@ -33,6 +46,70 @@ def create_consumer(
         reconnect_backoff_ms=CONSUMER_RECONNECT_BACKOFF_MS,
         reconnect_backoff_max_ms=CONSUMER_RECONNECT_BACKOFF_MAX_MS,
     )
+
+
+def _base64_or_none(value, field_name):
+    """Encode original Kafka bytes without losing information."""
+
+    if value is None:
+        return None
+
+    if not isinstance(value, (bytes, bytearray, memoryview)):
+        raise TypeError(
+            f"Kafka message {field_name} must be bytes or None"
+        )
+
+    return base64.b64encode(bytes(value)).decode("ascii")
+
+
+def quarantine_message(message, reason):
+    """
+    Durably preserve a rejected Kafka message before its offset is committed.
+
+    The original key and value are stored as Base64 so invalid UTF-8,
+    binary payloads and tombstone records can be investigated later.
+    """
+
+    record = {
+        "reason": str(reason),
+        "topic": message.topic,
+        "partition": message.partition,
+        "offset": message.offset,
+        "kafka_timestamp": getattr(message, "timestamp", None),
+        "timestamp_type": getattr(message, "timestamp_type", None),
+        "key_base64": _base64_or_none(
+            message.key,
+            "key",
+        ),
+        "value_base64": _base64_or_none(
+            message.value,
+            "value",
+        ),
+        "tombstone": message.value is None,
+    }
+
+    rejected_file = Path(REJECTED_MESSAGES_FILE)
+    rejected_file.parent.mkdir(
+        parents=True,
+        exist_ok=True,
+    )
+
+    serialized_record = json.dumps(
+        record,
+        ensure_ascii=False,
+        separators=(",", ":"),
+    )
+
+    # Flush and synchronize the record before allowing its Kafka
+    # offset to be committed.
+    with rejected_file.open(
+        "a",
+        encoding="utf-8",
+        newline="\n",
+    ) as output:
+        output.write(serialized_record + "\n")
+        output.flush()
+        os.fsync(output.fileno())
 
 
 def commit_message_offset(
@@ -79,6 +156,25 @@ def commit_message_offset(
             )
 
             time.sleep(delay)
+
+
+def _quarantine_and_commit(
+    consumer,
+    message,
+    reason,
+    rejection_label="Rejected malformed message",
+):
+    """Quarantine a message successfully before committing its offset."""
+
+    print(
+        f"{rejection_label} at offset {message.offset}"
+    )
+    print(f"Reason: {reason}")
+
+    quarantine_message(message, reason)
+
+    # This is deliberately after the quarantine write.
+    commit_message_offset(consumer, message)
 
 
 def consume_messages(
@@ -164,8 +260,8 @@ def consume_messages(
                     f"{max_reconnect_attempts})."
                 )
 
-                # Retain the consumer so kafka-python can
-                # manage internal broker reconnection.
+                # Retain the consumer so kafka-python can manage
+                # its internal broker reconnection.
                 time.sleep(delay)
                 continue
 
@@ -174,55 +270,93 @@ def consume_messages(
                 for message in partition_messages:
                     received += 1
 
-                    try:
-                        key = (
-                            message.key.decode("utf-8")
-                            if message.key else None
+                    # Kafka tombstones have no value payload.
+                    # Preserve them rather than attempting to decode None.
+                    if message.value is None:
+                        _quarantine_and_commit(
+                            consumer,
+                            message,
+                            "Kafka tombstone message has no value payload",
+                            rejection_label="Rejected tombstone message",
                         )
-
-                        value = json.loads(
-                            message.value.decode("utf-8")
-                        )
-
-                    except (
-                        UnicodeDecodeError,
-                        json.JSONDecodeError,
-                        TypeError,
-                    ) as error:
-                        print(
-                            f"Rejected malformed message "
-                            f"at offset {message.offset}"
-                        )
-                        print(f"Reason: {error}")
-
-                        # Explicit policy: reject and skip malformed JSON.
-                        commit_message_offset(consumer, message)
                         rejected += 1
 
                     else:
-                        is_valid, validation_message = validate_event(value)
+                        try:
+                            if message.key is None:
+                                key = None
+                            elif isinstance(
+                                message.key,
+                                (bytes, bytearray, memoryview),
+                            ):
+                                key = bytes(message.key).decode("utf-8")
+                            else:
+                                raise TypeError(
+                                    "Kafka message key must be bytes or None"
+                                )
 
-                        if not is_valid:
-                            print(
-                                f"Rejected invalid telemetry message "
-                                f"at offset {message.offset}"
+                            if not isinstance(
+                                message.value,
+                                (bytes, bytearray, memoryview),
+                            ):
+                                raise TypeError(
+                                    "Kafka message value must be bytes"
+                                )
+
+                            raw_value = bytes(message.value).decode("utf-8")
+                            value = json.loads(raw_value)
+
+                        except UnicodeDecodeError as error:
+                            _quarantine_and_commit(
+                                consumer,
+                                message,
+                                f"Invalid UTF-8 encoding: {error}",
                             )
-                            print(f"Reason: {validation_message}")
+                            rejected += 1
 
-                            commit_message_offset(consumer, message)
+                        except json.JSONDecodeError as error:
+                            _quarantine_and_commit(
+                                consumer,
+                                message,
+                                f"Invalid JSON: {error}",
+                            )
+                            rejected += 1
+
+                        except TypeError as error:
+                            _quarantine_and_commit(
+                                consumer,
+                                message,
+                                f"Malformed Kafka message: {error}",
+                            )
                             rejected += 1
 
                         else:
-                            print("Received valid telemetry message:")
-                            print("Key:", key)
-                            print(
-                                "Value:",
-                                json.dumps(value, indent=4),
+                            is_valid, validation_message = validate_event(
+                                value
                             )
 
-                            # Commit only after successful validation and processing.
-                            commit_message_offset(consumer, message)
-                            processed += 1
+                            if not is_valid:
+                                _quarantine_and_commit(
+                                    consumer,
+                                    message,
+                                    validation_message,
+                                    rejection_label=(
+                                        "Rejected invalid telemetry message"
+                                    ),
+                                )
+                                rejected += 1
+
+                            else:
+                                print("Received valid telemetry message:")
+                                print("Key:", key)
+                                print(
+                                    "Value:",
+                                    json.dumps(value, indent=4),
+                                )
+
+                                # Commit only after successful processing.
+                                commit_message_offset(consumer, message)
+                                processed += 1
 
                     if (
                         max_messages is not None
