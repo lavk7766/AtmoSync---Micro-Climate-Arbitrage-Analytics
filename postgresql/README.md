@@ -103,3 +103,53 @@ The scripts have been validated against the existing Supabase database. Fresh-da
 Database foundation and initial security validation completed on 5 December 2026.
 
 Full pipeline migration is pending.
+
+## Phase 2: Kafka-to-PostgreSQL Ingestion
+
+Status: Implementation and validation completed on 5 December 2026.
+
+### Loader Configuration
+
+The PostgreSQL loader reads its dedicated configuration from `.env.postgres.loader` in the repository root.
+
+Required configuration variables:
+
+- POSTGRES_HOST
+- POSTGRES_PORT
+- POSTGRES_DATABASE
+- POSTGRES_USER
+- POSTGRES_PASSWORD
+- POSTGRES_SSLMODE
+
+Optional configuration:
+
+- GPS_REQUIRED (default: true)
+
+Use the restricted loader service account. Never commit actual credentials or share administrator configuration files.
+
+### Connection Check
+
+```bash
+python ingestion/kafka_to_postgresql.py --check
+```
+
+### Automated Tests
+
+```bash
+python -m unittest ingestion.test_postgresql_loader -v
+```
+
+Result: 33/33 tests passed.
+
+### Validation Summary
+
+- Six Kafka messages processed successfully.
+- Three valid records inserted.
+- Three invalid messages quarantined per ingestion.
+- Replay produced zero duplicate insertions.
+- Initial ingestion consumer lag was zero.
+- Synthetic database records were removed after testing.
+
+Detailed validation results are available in `docs/evidence/2026-12-05_postgresql_ingestion_validation.md`.
+
+Actual dataset migration, dbt PostgreSQL integration and Superset connectivity are planned for subsequent phases.
