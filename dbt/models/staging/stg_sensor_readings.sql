@@ -24,7 +24,11 @@ select
     reading_ts,
     temperature_c,
     humidity_pct,
+    {% if target.type == 'postgres' %}
+    cast(null as text) as source_file,
+    {% else %}
     source_file,
+    {% endif %}
     loaded_at
 from deduped
 where rn = 1

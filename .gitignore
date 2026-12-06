@@ -34,3 +34,6 @@ logs/
 dbt/target/
 dbt/dbt_packages/
 dbt/logs/
+dbt/profiles_postgres/.user.yml
+
+dbt/profiles_postgres/.user.yml

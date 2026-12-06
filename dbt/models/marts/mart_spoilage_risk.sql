@@ -53,8 +53,7 @@ readings as (
         on m.product_name = p.product_name
 
     where t.event_ts is not null
-      and t.temperature_c is not null
-      and p.shelf_life_min_hours > 0
+       and p.shelf_life_min_hours > 0
 
 ),
 
@@ -65,7 +64,13 @@ ordered_readings as (
         lead(event_ts) over (
             partition by container_id
             order by event_ts, event_id
-        ) as next_event_ts
+        ) as next_event_ts,
+
+        lead(temperature_c) over (
+            partition by container_id
+            order by event_ts, event_id
+        ) as next_temperature_c
+
     from readings
 
 ),
@@ -74,11 +79,13 @@ intervals as (
 
     select
         *,
-        datediff(
-            'second',
-            event_ts,
-            next_event_ts
-        ) as interval_seconds,
+        {% if target.type == 'postgres' %}
+        extract(epoch from (next_event_ts - event_ts))
+        as interval_seconds,
+        {% else %}
+        datediff('second', event_ts, next_event_ts)
+        as interval_seconds,
+        {% endif %}
 
         greatest(
             temperature_c - recommended_temp_max_c,
@@ -100,17 +107,27 @@ calculated as (
 
     select
         *,
+
         case
-            when interval_seconds between 1 and 15
+            when interval_seconds > 0
+             and interval_seconds <= 15
+             and temperature_c is not null
+             and next_temperature_c is not null
             then interval_seconds / 3600.0
             else 0
         end as observed_interval_hours,
 
         case
-            when interval_seconds > 15
+            when interval_seconds > 0
+             and (
+                 interval_seconds > 15
+                 or temperature_c is null
+                 or next_temperature_c is null
+             )
             then interval_seconds / 3600.0
             else 0
         end as unknown_interval_hours
+
     from intervals
 
 ),
@@ -123,12 +140,24 @@ aggregated as (
         max(shelf_life_min_hours) as initial_shelf_life_hours,
 
         sum(
-            observed_interval_hours * aging_factor
+            case
+                when observed_interval_hours > 0
+                then observed_interval_hours * aging_factor
+                else 0
+            end
         ) as cumulative_aged_hours,
 
         sum(unknown_interval_hours) as unknown_exposure_hours,
 
         count(*) as reading_count,
+        sum(
+            case
+                when temperature_c is null
+                   or humidity_pct is null
+                then 1
+                else 0
+            end
+        ) as missing_sensor_reading_count,
 
         max(case
             when metadata_source_type = 'dev_placeholder'
@@ -144,17 +173,32 @@ latest as (
 
     select
         container_id,
-        temperature_c as latest_temperature_c,
-        humidity_pct as latest_humidity_pct,
+        latest_temperature_c,
+        latest_humidity_pct,
         latitude,
         longitude,
-        event_ts as last_reading_at
-    from readings
+        last_reading_at
 
-    qualify row_number() over (
-        partition by container_id
-        order by event_ts desc, event_id desc
-    ) = 1
+    from (
+
+        select
+            container_id,
+            temperature_c as latest_temperature_c,
+            humidity_pct as latest_humidity_pct,
+            latitude,
+            longitude,
+            event_ts as last_reading_at,
+
+            row_number() over (
+                partition by container_id
+                order by event_ts desc, event_id desc
+            ) as rn
+
+        from readings
+
+    ) ranked
+
+    where rn = 1
 
 ),
 
@@ -212,7 +256,8 @@ select
         when reading_count < 2
             then 'INSUFFICIENT_READINGS'
         when unknown_exposure_hours > 0
-            then 'INCOMPLETE_COVERAGE'
+             or missing_sensor_reading_count > 0
+             then 'INCOMPLETE_COVERAGE'
         else 'OBSERVED'
     end as data_quality_status,
 

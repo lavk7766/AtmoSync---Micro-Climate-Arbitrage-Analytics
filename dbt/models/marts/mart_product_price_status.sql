@@ -34,7 +34,9 @@ select
     l.latest_price_month,
     l.latest_price_per_kg,
     case
-        when m.commodity is null then 'no price data'
+        when m.commodity is null
+            or l.commodity is null
+            then 'no price data'
         when l.latest_price_per_kg is null then 'matched, not convertible to per kg'
         else 'direct match'
     end as price_status

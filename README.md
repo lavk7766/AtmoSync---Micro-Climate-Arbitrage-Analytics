@@ -352,3 +352,60 @@ The project will demonstrate practical applications of IoT simulation, real-time
 **Team Size:** 4 Members
 
 **Project Type:** IoT, Data Engineering, Analytics and Business Intelligence
+
+
+## PostgreSQL Migration and Integration Update
+
+**Date:** 06 December 2026
+
+The essential AtmoSync data engineering pipeline
+has been migrated from Snowflake to Supabase PostgreSQL.
+
+### Updated Data Pipeline
+
+Python IoT Simulator -> Apache Kafka ->
+Python PostgreSQL Loader -> Supabase PostgreSQL ->
+dbt -> Apache Superset
+
+### Implementation Status
+
+- PostgreSQL database and role-based security configured.
+- Dedicated ingestion, dbt and BI service accounts created.
+- PostgreSQL-compatible dataset loaders implemented.
+- Essential dbt models converted to PostgreSQL.
+- 50,518 monthly commodity price records loaded.
+- 20 product reference records loaded.
+- Five container metadata records loaded.
+- 25 simulator-generated telemetry events ingested.
+- Zero rejected events and zero Kafka consumer lag.
+- Duplicate prevention successfully validated.
+- All 50 selected dbt data tests passed.
+- Restricted BI reader access successfully verified.
+
+### Available Analytical Marts
+
+| Mart | Purpose |
+|---|---|
+| mart_container_latest | Latest container sensor readings |
+| mart_spoilage_risk | Estimated shelf life and spoilage risk |
+| mart_product_price_status | Commodity price availability |
+
+### Validation Report
+
+[PostgreSQL End-to-End Validation](docs/evidence/2026-12-06_postgresql_end_to_end_validation.md)
+
+[Validation Screenshots](docs/screenshots/2026-12-06/)
+
+### Security
+
+Database credentials are maintained in local environment
+files and excluded from version control.
+
+### Current Limitations
+
+- Final Superset dashboard verification is pending.
+- 12 additional dbt tests remain unexecuted.
+- Historical sensor and household datasets are deferred.
+- Full arbitrage and sustained fault scenarios require
+  further validation.
+- Analytical marts require refresh after new ingestion.

@@ -24,3 +24,6 @@ models:
     marts:
       +materialized: table
       +schema: marts
+
+on-run-end:
+  - "{{ grant_postgres_bi_access() }}"
