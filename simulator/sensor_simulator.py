@@ -44,6 +44,8 @@ from simulator.container_generator import create_containers
 from simulator.data_validator import validate_event
 from simulator.alert_evaluator import evaluate_sensor_alerts
 from simulator.alert_lifecycle import AlertLifecycleManager
+from simulator.alert_event_manager import AlertEventManager
+from kafka_client.alert_producer import AlertEventProducer
 from simulator.temperature_anomaly import TemperatureAnomalyMonitor
 from simulator.humidity_anomaly import HumidityAnomalyMonitor
 from simulator.simulation_metadata import (
@@ -291,13 +293,16 @@ def main():
         containers
     )
 
-    producer = TelemetryProducer()
+    producer = None
+    alert_producer = None
 
     events_generated = 0
     events_published = 0
+    alert_events_published = 0
 
     # Maintain alert states throughout this simulator run.
     alert_lifecycle = AlertLifecycleManager()
+    alert_event_manager = AlertEventManager()
 
     temperature_anomaly_monitor = TemperatureAnomalyMonitor(
         sustained_duration_seconds=(
@@ -341,7 +346,11 @@ def main():
     )
 
     try:
-        # Start fault schedules after the Kafka producer is ready.
+        # Initialize independent telemetry and alert Kafka producers.
+        producer = TelemetryProducer()
+        alert_producer = AlertEventProducer()
+
+        # Start fault schedules after both producers are ready.
         run_started_at = simulation_clock.now()
 
         sensor_freshness_monitor.register_containers(
@@ -460,6 +469,9 @@ def main():
                 # Valid telemetry resets freshness.
                 # Invalid telemetry must not reset the timer.
                 freshness_events = []
+                temperature_anomaly_events = []
+                humidity_anomaly_events = []
+                transitions = []
 
                 if is_valid:
                     freshness_events.extend(
@@ -617,7 +629,41 @@ def main():
                 else:
                     # Invalid events are not evaluated or published.
                     print(f"Invalid event: {message}")
+                # Convert all monitor and lifecycle transitions into
+                # standardized persistent alert events.
+                alert_events = alert_event_manager.process(
+                    lifecycle_transitions=transitions,
+                    temperature_events=temperature_anomaly_events,
+                    humidity_events=humidity_anomaly_events,
+                    freshness_events=freshness_events,
+                    source_event=(
+                        event_data if is_valid else None
+                    ),
+                )
 
+                # Publish alert events independently from telemetry.
+                for alert_event in alert_events:
+                    alert_metadata = alert_producer.send_event(
+                        alert_event
+                    )
+
+                    alert_events_published += 1
+
+                    print(
+                        "PERSISTENT ALERT EVENT PUBLISHED:"
+                    )
+                    print(
+                        json.dumps(alert_event, indent=4)
+                    )
+                    print(
+                        f"Kafka Topic: {alert_metadata.topic}"
+                    )
+                    print(
+                        f"Partition: {alert_metadata.partition}"
+                    )
+                    print(
+                        f"Offset: {alert_metadata.offset}\n"
+                    )
             if (
                 MAX_EVENTS is not None
                 and events_generated >= MAX_EVENTS
@@ -636,11 +682,17 @@ def main():
         print("\nAtmoSync Simulator Stopped.")
 
     finally:
-        producer.close()
+        try:
+            if alert_producer is not None:
+                alert_producer.close()
+        finally:
+            if producer is not None:
+                producer.close()
 
-        print("Kafka producer connection closed.")
+        print("Kafka producers closed.")
         print(f"Total events generated: {events_generated}")
         print(f"Total events published: {events_published}")
+        print(f"Total alert events published: {alert_events_published}")
 
 
 if __name__ == "__main__":

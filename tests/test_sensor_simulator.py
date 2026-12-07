@@ -4,7 +4,30 @@ from types import SimpleNamespace
 import pytest
 import simulator.sensor_simulator as simulator
 
+@pytest.fixture(autouse=True)
+def mock_alert_event_producer(monkeypatch):
+    class FakeAlertEventProducer:
+        def __init__(self):
+            self.published_events = []
+            self.closed = False
 
+        def send_event(self, event):
+            self.published_events.append(dict(event))
+
+            return SimpleNamespace(
+                topic="container_alert_events",
+                partition=0,
+                offset=len(self.published_events) - 1,
+            )
+
+        def close(self):
+            self.closed = True
+
+    monkeypatch.setattr(
+        simulator,
+        "AlertEventProducer",
+        FakeAlertEventProducer,
+    )
 def test_simulator_stops_at_configured_event_limit(monkeypatch, capsys):
     published_events = []
 
@@ -739,3 +762,210 @@ def test_main_emits_sustained_humidity_anomaly_and_preserves_telemetry_schema(
     for event in published_events:
         assert set(event) == expected_fields
         assert "anomaly_type" not in event
+
+def test_simulator_publishes_new_sustained_critical_and_recovered_alerts(
+    monkeypatch,
+):
+    from datetime import datetime, timedelta, timezone
+
+    from simulator.product_reference import ProductReference
+
+    base_time = datetime(
+        2026, 12, 7, 10, 0, tzinfo=timezone.utc
+    )
+
+    published_telemetry = []
+    alert_producer_instances = []
+    event_number = 0
+
+    reference = ProductReference(
+        product_name="Apple",
+        product_stage_or_variety="Fresh",
+        recommended_temp_min_c=-1.0,
+        recommended_temp_max_c=4.0,
+        best_temp_c=2.0,
+        humidity_min_pct=90.0,
+        humidity_max_pct=95.0,
+        shelf_life_min_hours=120.0,
+        shelf_life_max_hours=240.0,
+        data_source="Integration test",
+    )
+
+    class FakeTelemetryProducer:
+        def send_event(self, event):
+            published_telemetry.append(dict(event))
+
+            return SimpleNamespace(
+                topic="container_sensor_telemetry",
+                partition=0,
+                offset=len(published_telemetry) - 1,
+            )
+
+        def close(self):
+            pass
+
+    class CapturingAlertProducer:
+        def __init__(self):
+            self.published_events = []
+            self.closed = False
+            alert_producer_instances.append(self)
+
+        def send_event(self, event):
+            self.published_events.append(dict(event))
+
+            return SimpleNamespace(
+                topic="container_alert_events",
+                partition=0,
+                offset=len(self.published_events) - 1,
+            )
+
+        def close(self):
+            self.closed = True
+
+    def generate_event(container_id, **kwargs):
+        nonlocal event_number
+
+        timestamp = base_time + timedelta(
+            seconds=event_number * 5
+        )
+
+        # Maintain the high-temperature breach for 61 readings,
+        # then return to the product's recommended temperature range.
+        temperature = 8.0 if event_number < 61 else 2.0
+
+        event = {
+            "event_id": f"ALERT-TEST-{event_number:03d}",
+            "container_id": container_id,
+            "timestamp": (
+                timestamp.isoformat().replace("+00:00", "Z")
+            ),
+            "temperature_c": temperature,
+            "humidity_pct": 92.0,
+            "vibration_g": 0.1,
+            "latitude": 28.6139,
+            "longitude": 77.2090,
+            "source_type": "synthetic_simulated",
+        }
+
+        event_number += 1
+        return event
+
+    monkeypatch.setattr(simulator, "MAX_EVENTS", 62)
+
+    monkeypatch.setattr(
+        simulator,
+        "create_containers",
+        lambda: ["CONT001"],
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "load_product_references_for_containers",
+        lambda containers: {"CONT001": reference},
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "TEMPERATURE_FAULT_ENABLED",
+        False,
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "HUMIDITY_FAULT_ENABLED",
+        False,
+    )
+
+    monkeypatch.setattr(
+        simulator.simulation_clock,
+        "now",
+        lambda: base_time,
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "TelemetryProducer",
+        FakeTelemetryProducer,
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "AlertEventProducer",
+        CapturingAlertProducer,
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "build_sensor_event",
+        generate_event,
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "event_to_dict",
+        lambda event: event,
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "validate_event",
+        lambda event: (True, "Valid test event"),
+    )
+
+    monkeypatch.setattr(
+        simulator.time,
+        "sleep",
+        lambda seconds: None,
+    )
+
+    simulator.main()
+
+    assert len(published_telemetry) == 62
+    assert len(alert_producer_instances) == 1
+
+    alert_producer = alert_producer_instances[0]
+    alerts = alert_producer.published_events
+
+    assert alert_producer.closed is True
+    assert len(alerts) == 4
+
+    assert [event["status"] for event in alerts] == [
+        "NEW",
+        "SUSTAINED",
+        "ESCALATED",
+        "RECOVERED",
+    ]
+
+    assert [event["severity"] for event in alerts] == [
+        "WARNING",
+        "WARNING",
+        "CRITICAL",
+        "CRITICAL",
+    ]
+
+    # All transitions belong to the same incident.
+    episode_ids = {
+        event["episode_id"]
+        for event in alerts
+    }
+
+    assert len(episode_ids) == 1
+
+    # Every transition has its own unique event ID.
+    alert_event_ids = {
+        event["alert_event_id"]
+        for event in alerts
+    }
+
+    assert len(alert_event_ids) == 4
+
+    assert all(
+        event["event_payload"]["alert_event_id"]
+        == event["alert_event_id"]
+        for event in alerts
+    )
+
+    assert all(
+        event["container_id"] == "CONT001"
+        for event in alerts
+    )

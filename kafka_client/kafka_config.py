@@ -5,6 +5,7 @@ BOOTSTRAP_SERVERS = "localhost:9092"
 
 # Kafka topic
 TELEMETRY_TOPIC = "container_sensor_telemetry"
+ALERT_TOPIC = "container_alert_events"
 
 # Producer settings
 PRODUCER_ACKS = "all"

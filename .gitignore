@@ -32,3 +32,5 @@ data/processed/synthetic_telemetry/*
 
 # Local OSMnx cache
 /cache/
+# PostgreSQL loader credentials
+.env.postgres.loader
