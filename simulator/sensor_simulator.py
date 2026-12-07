@@ -24,6 +24,9 @@ from simulator.config import (
     TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND,
     HUMIDITY_ANOMALY_SUSTAINED_DURATION_SECONDS,
     HUMIDITY_ANOMALY_RECOVERY_HYSTERESIS_PCT,
+    ALERT_CRITICAL_SUSTAINED_DURATION_SECONDS,
+    SENSOR_STALE_WARNING_AFTER_SECONDS,
+    SENSOR_STALE_CRITICAL_AFTER_SECONDS,
 )
 
 from simulator.event_builder import build_sensor_event, event_to_dict
@@ -48,6 +51,7 @@ from simulator.simulation_metadata import (
 )
 from tests.test_temperature_anomaly import product_reference
 from kafka_client.producer import TelemetryProducer
+from simulator.sensor_freshness import SensorFreshnessMonitor
 
 
 def create_temperature_fault_injector(
@@ -296,35 +300,54 @@ def main():
     alert_lifecycle = AlertLifecycleManager()
 
     temperature_anomaly_monitor = TemperatureAnomalyMonitor(
-    sustained_duration_seconds=(
-        TEMPERATURE_ANOMALY_SUSTAINED_DURATION_SECONDS
-    ),
-    recovery_hysteresis_c=(
-        TEMPERATURE_ANOMALY_RECOVERY_HYSTERESIS_C
-    ),
-    max_telemetry_gap_seconds=(
-        TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS
-    ),
-    max_rate_of_change_c_per_second=(
-        TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND
-    ),
-)
+        sustained_duration_seconds=(
+            TEMPERATURE_ANOMALY_SUSTAINED_DURATION_SECONDS
+        ),
+        recovery_hysteresis_c=(
+            TEMPERATURE_ANOMALY_RECOVERY_HYSTERESIS_C
+        ),
+        critical_duration_seconds=(
+            ALERT_CRITICAL_SUSTAINED_DURATION_SECONDS
+        ),
+        max_telemetry_gap_seconds=(
+            TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS
+        ),
+        max_rate_of_change_c_per_second=(
+            TEMPERATURE_ANOMALY_MAX_RATE_OF_CHANGE_C_PER_SECOND
+        ),
+    )
+
     humidity_anomaly_monitor = HumidityAnomalyMonitor(
-    sustained_duration_seconds=(
-        HUMIDITY_ANOMALY_SUSTAINED_DURATION_SECONDS
-    ),
-    recovery_hysteresis_pct=(
-        HUMIDITY_ANOMALY_RECOVERY_HYSTERESIS_PCT
-    ),
-    max_telemetry_gap_seconds=(
-        TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS
-    ),
-)
+        sustained_duration_seconds=(
+            HUMIDITY_ANOMALY_SUSTAINED_DURATION_SECONDS
+        ),
+        recovery_hysteresis_pct=(
+            HUMIDITY_ANOMALY_RECOVERY_HYSTERESIS_PCT
+        ),
+        critical_duration_seconds=(
+            ALERT_CRITICAL_SUSTAINED_DURATION_SECONDS
+        ),
+        max_telemetry_gap_seconds=(
+            TEMPERATURE_ANOMALY_MAX_TELEMETRY_GAP_SECONDS
+        ),
+    )
+    sensor_freshness_monitor = SensorFreshnessMonitor(
+        warning_after_seconds=(
+            SENSOR_STALE_WARNING_AFTER_SECONDS
+        ),
+        critical_after_seconds=(
+            SENSOR_STALE_CRITICAL_AFTER_SECONDS
+        ),
+    )
 
     try:
         # Start fault schedules after the Kafka producer is ready.
         run_started_at = simulation_clock.now()
 
+        sensor_freshness_monitor.register_containers(
+            containers,
+            run_started_at,
+        )
         fault_injector, fault_details, fault_status = (
             create_temperature_fault_injector(
                 containers,
@@ -434,7 +457,30 @@ def main():
                 events_generated += 1
 
                 is_valid, message = validate_event(event_data)
+                # Valid telemetry resets freshness.
+                # Invalid telemetry must not reset the timer.
+                freshness_events = []
 
+                if is_valid:
+                    freshness_events.extend(
+                        sensor_freshness_monitor.record_valid_event(
+                            event_data,
+                            observed_at=simulation_clock.now()
+                        )
+                    )
+
+                # Check every registered container after each event.
+                freshness_events.extend(
+                    sensor_freshness_monitor.check_stale(
+                        simulation_clock.now()
+                    )
+                )
+
+                for freshness_event in freshness_events:
+                    print(
+                        "SENSOR FRESHNESS ALERT: "
+                        + json.dumps(freshness_event, indent=4)
+                    )
                 if is_valid:
                     # Retrieve the reference assigned to this container.
                     product_reference = product_references.get(container_id)

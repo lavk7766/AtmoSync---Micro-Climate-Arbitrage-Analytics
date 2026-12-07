@@ -25,16 +25,33 @@ class HumidityAnomalyMonitor:
         self,
         sustained_duration_seconds=60.0,
         recovery_hysteresis_pct=1.0,
+        critical_duration_seconds=300.0,
         max_telemetry_gap_seconds=10.0,
     ):
         self._sustained_duration_seconds = self._positive_number(
             sustained_duration_seconds,
             "sustained_duration_seconds",
         )
+
+        self._critical_duration_seconds = self._positive_number(
+            critical_duration_seconds,
+            "critical_duration_seconds",
+        )
+
+        if (
+            self._critical_duration_seconds
+            < self._sustained_duration_seconds
+        ):
+            raise ValueError(
+                "critical_duration_seconds must be greater than or equal "
+                "to sustained_duration_seconds"
+            )
+
         self._recovery_hysteresis_pct = self._non_negative_number(
             recovery_hysteresis_pct,
             "recovery_hysteresis_pct",
         )
+
         self._max_telemetry_gap_seconds = self._positive_number(
             max_telemetry_gap_seconds,
             "max_telemetry_gap_seconds",
@@ -53,6 +70,7 @@ class HumidityAnomalyMonitor:
             or value <= 0
         ):
             raise ValueError(f"{name} must be a finite positive number")
+
         return float(value)
 
     @staticmethod
@@ -66,6 +84,7 @@ class HumidityAnomalyMonitor:
             raise ValueError(
                 f"{name} must be a finite non-negative number"
             )
+
         return float(value)
 
     @staticmethod
@@ -102,13 +121,18 @@ class HumidityAnomalyMonitor:
             raise ValueError(
                 "humidity_pct must be a finite number between 0 and 100"
             )
+
         return float(value)
 
     @staticmethod
     def _container_id(event):
         value = event.get("container_id")
+
         if not isinstance(value, str) or not value.strip():
-            raise ValueError("Event must contain a valid container_id")
+            raise ValueError(
+                "Event must contain a valid container_id"
+            )
+
         return value.strip().upper()
 
     @staticmethod
@@ -118,8 +142,10 @@ class HumidityAnomalyMonitor:
     def _actual_condition(self, humidity, product_reference):
         if humidity > product_reference.humidity_max_pct:
             return "ABOVE_MAXIMUM"
+
         if humidity < product_reference.humidity_min_pct:
             return "BELOW_MINIMUM"
+
         return None
 
     def _effective_recovery_hysteresis(self, state):
@@ -131,6 +157,7 @@ class HumidityAnomalyMonitor:
         range_width = (
             state["recommended_max"] - state["recommended_min"]
         )
+
         return min(
             self._recovery_hysteresis_pct,
             range_width / 2.0,
@@ -140,9 +167,13 @@ class HumidityAnomalyMonitor:
         hysteresis = self._effective_recovery_hysteresis(state)
 
         if state["condition"] == "ABOVE_MAXIMUM":
-            return humidity <= state["recommended_max"] - hysteresis
+            return humidity <= (
+                state["recommended_max"] - hysteresis
+            )
 
-        return humidity >= state["recommended_min"] + hysteresis
+        return humidity >= (
+            state["recommended_min"] + hysteresis
+        )
 
     def _start_breach(
         self,
@@ -160,6 +191,7 @@ class HumidityAnomalyMonitor:
             "latest_value": humidity,
             "observation_count": 1,
             "sustained_emitted": False,
+            "critical_emitted": False,
             "continuity_reset_count": 0,
             "recommended_min": product_reference.humidity_min_pct,
             "recommended_max": product_reference.humidity_max_pct,
@@ -177,9 +209,11 @@ class HumidityAnomalyMonitor:
     def process_event(self, event, product_reference):
         """Process one telemetry event and return new anomaly events.
 
-        Emits sustained high/low humidity events and recovery or interruption
-        transitions. Initial threshold warnings are supplied to the alert
-        lifecycle through get_active_humidity_alert().
+        Emits sustained high/low humidity events, critical escalations,
+        and recovery or interruption transitions.
+
+        Initial threshold warnings are supplied to the alert lifecycle
+        through get_active_humidity_alert().
         """
         if not isinstance(event, Mapping):
             raise TypeError("Event must be a mapping")
@@ -201,6 +235,7 @@ class HumidityAnomalyMonitor:
             )
 
         gap_seconds = None
+
         if previous is not None:
             gap_seconds = (
                 timestamp - previous["timestamp"]
@@ -215,27 +250,31 @@ class HumidityAnomalyMonitor:
                 != product_reference.humidity_min_pct
                 or state["recommended_max"]
                 != product_reference.humidity_max_pct
-                or state["product_name"] != product_reference.product_name
+                or state["product_name"]
+                != product_reference.product_name
                 or state["product_stage_or_variety"]
                 != product_reference.product_stage_or_variety
             )
 
             if reference_changed:
                 if state["sustained_emitted"]:
-                    self._emit({
-                        "anomaly_type": self._sustained_type(
-                            state["condition"]
-                        ),
-                        "condition": state["condition"],
-                        "status": "RECOVERED",
-                        "recovery_reason": "PRODUCT_REFERENCE_CHANGED",
-                        "container_id": container_id,
-                        "recovered_at": self._iso(timestamp),
-                        "latest_humidity_pct": humidity,
-                        "duration_seconds": (
-                            timestamp - state["first_seen_at"]
-                        ).total_seconds(),
-                    }, events)
+                    self._emit(
+                        {
+                            "anomaly_type": self._sustained_type(
+                                state["condition"]
+                            ),
+                            "condition": state["condition"],
+                            "status": "RECOVERED",
+                            "recovery_reason": "PRODUCT_REFERENCE_CHANGED",
+                            "container_id": container_id,
+                            "recovered_at": self._iso(timestamp),
+                            "latest_humidity_pct": humidity,
+                            "duration_seconds": (
+                                timestamp - state["first_seen_at"]
+                            ).total_seconds(),
+                        },
+                        events,
+                    )
 
                 self._breaches.pop(container_id, None)
                 state = None
@@ -253,27 +292,31 @@ class HumidityAnomalyMonitor:
 
             if gap_reset:
                 if state["sustained_emitted"]:
-                    self._emit({
-                        "anomaly_type": self._sustained_type(
-                            state["condition"]
-                        ),
-                        "condition": state["condition"],
-                        "status": "INTERRUPTED",
-                        "interruption_reason": "TELEMETRY_GAP",
-                        "container_id": container_id,
-                        "interrupted_at": self._iso(timestamp),
-                        "gap_seconds": gap_seconds,
-                        "previous_first_seen_at": (
-                            self._iso(state["first_seen_at"])
-                            if state["first_seen_at"] is not None
-                            else None
-                        ),
-                        "previous_last_seen_at": self._iso(
-                            state["last_seen_at"]
-                        ),
-                    }, events)
+                    self._emit(
+                        {
+                            "anomaly_type": self._sustained_type(
+                                state["condition"]
+                            ),
+                            "condition": state["condition"],
+                            "status": "INTERRUPTED",
+                            "interruption_reason": "TELEMETRY_GAP",
+                            "container_id": container_id,
+                            "interrupted_at": self._iso(timestamp),
+                            "gap_seconds": gap_seconds,
+                            "previous_first_seen_at": (
+                                self._iso(state["first_seen_at"])
+                                if state["first_seen_at"] is not None
+                                else None
+                            ),
+                            "previous_last_seen_at": self._iso(
+                                state["last_seen_at"]
+                            ),
+                        },
+                        events,
+                    )
 
                 state["sustained_emitted"] = False
+                state["critical_emitted"] = False
                 state["continuity_reset_count"] += 1
 
                 if condition == state["condition"]:
@@ -286,32 +329,39 @@ class HumidityAnomalyMonitor:
             if self._is_recovered(state, humidity):
                 if state["sustained_emitted"]:
                     duration = (
-                        (timestamp - state["first_seen_at"]).total_seconds()
+                        (
+                            timestamp - state["first_seen_at"]
+                        ).total_seconds()
                         if state["first_seen_at"] is not None
                         else 0.0
                     )
 
-                    self._emit({
-                        "anomaly_type": self._sustained_type(
-                            state["condition"]
-                        ),
-                        "condition": state["condition"],
-                        "status": "RECOVERED",
-                        "container_id": container_id,
-                        "first_seen_at": (
-                            self._iso(state["first_seen_at"])
-                            if state["first_seen_at"] is not None
-                            else None
-                        ),
-                        "last_seen_at": self._iso(state["last_seen_at"]),
-                        "recovered_at": self._iso(timestamp),
-                        "latest_humidity_pct": humidity,
-                        "duration_seconds": duration,
-                        "observation_count": state["observation_count"],
-                        "recovery_hysteresis_pct": (
-                            self._effective_recovery_hysteresis(state)
-                        ),
-                    }, events)
+                    self._emit(
+                        {
+                            "anomaly_type": self._sustained_type(
+                                state["condition"]
+                            ),
+                            "condition": state["condition"],
+                            "status": "RECOVERED",
+                            "container_id": container_id,
+                            "first_seen_at": (
+                                self._iso(state["first_seen_at"])
+                                if state["first_seen_at"] is not None
+                                else None
+                            ),
+                            "last_seen_at": self._iso(
+                                state["last_seen_at"]
+                            ),
+                            "recovered_at": self._iso(timestamp),
+                            "latest_humidity_pct": humidity,
+                            "duration_seconds": duration,
+                            "observation_count": state["observation_count"],
+                            "recovery_hysteresis_pct": (
+                                self._effective_recovery_hysteresis(state)
+                            ),
+                        },
+                        events,
+                    )
 
                 self._breaches.pop(container_id)
                 state = None
@@ -319,32 +369,39 @@ class HumidityAnomalyMonitor:
             elif condition != state["condition"]:
                 if state["sustained_emitted"]:
                     duration = (
-                        (timestamp - state["first_seen_at"]).total_seconds()
+                        (
+                            timestamp - state["first_seen_at"]
+                        ).total_seconds()
                         if state["first_seen_at"] is not None
                         else 0.0
                     )
 
-                    self._emit({
-                        "anomaly_type": self._sustained_type(
-                            state["condition"]
-                        ),
-                        "condition": state["condition"],
-                        "status": "RECOVERED",
-                        "recovery_reason": (
-                            "HUMIDITY_RETURNED_TO_PRODUCT_RANGE"
-                        ),
-                        "container_id": container_id,
-                        "recovered_at": self._iso(timestamp),
-                        "latest_humidity_pct": humidity,
-                        "duration_seconds": duration,
-                        "observation_count": state["observation_count"],
-                    }, events)
+                    self._emit(
+                        {
+                            "anomaly_type": self._sustained_type(
+                                state["condition"]
+                            ),
+                            "condition": state["condition"],
+                            "status": "RECOVERED",
+                            "recovery_reason": (
+                                "HUMIDITY_RETURNED_TO_PRODUCT_RANGE"
+                            ),
+                            "container_id": container_id,
+                            "recovered_at": self._iso(timestamp),
+                            "latest_humidity_pct": humidity,
+                            "duration_seconds": duration,
+                            "observation_count": state["observation_count"],
+                        },
+                        events,
+                    )
 
                 # The lifecycle alert remains latched, but the sustained
-                # timer pauses until another out-of-range reading occurs.
+                # and critical timers pause until another out-of-range
+                # reading occurs.
                 state["first_seen_at"] = None
                 state["observation_count"] = 0
                 state["sustained_emitted"] = False
+                state["critical_emitted"] = False
                 state["last_seen_at"] = timestamp
                 state["latest_value"] = humidity
 
@@ -362,34 +419,74 @@ class HumidityAnomalyMonitor:
                     timestamp - state["first_seen_at"]
                 ).total_seconds()
 
+                # Emit a sustained WARNING once the configured duration
+                # has been reached.
                 if (
                     not state["sustained_emitted"]
                     and duration >= self._sustained_duration_seconds
                 ):
                     state["sustained_emitted"] = True
 
-                    self._emit({
-                        "anomaly_type": self._sustained_type(
-                            state["condition"]
-                        ),
-                        "condition": state["condition"],
-                        "status": "SUSTAINED",
-                        "container_id": container_id,
-                        "first_seen_at": self._iso(state["first_seen_at"]),
-                        "last_seen_at": self._iso(timestamp),
-                        "duration_seconds": duration,
-                        "observation_count": state["observation_count"],
-                        "latest_humidity_pct": humidity,
-                        "recommended_min": state["recommended_min"],
-                        "recommended_max": state["recommended_max"],
-                        "notification_required": True,
-                        "continuity_reset_count": (
-                            state["continuity_reset_count"]
-                        ),
-                        "recovery_hysteresis_pct": (
-                            self._effective_recovery_hysteresis(state)
-                        ),
-                    }, events)
+                    self._emit(
+                        {
+                            "anomaly_type": self._sustained_type(
+                                state["condition"]
+                            ),
+                            "condition": state["condition"],
+                            "status": "SUSTAINED",
+                            "severity": "WARNING",
+                            "container_id": container_id,
+                            "first_seen_at": self._iso(
+                                state["first_seen_at"]
+                            ),
+                            "last_seen_at": self._iso(timestamp),
+                            "duration_seconds": duration,
+                            "observation_count": state["observation_count"],
+                            "latest_humidity_pct": humidity,
+                            "recommended_min": state["recommended_min"],
+                            "recommended_max": state["recommended_max"],
+                            "notification_required": True,
+                            "continuity_reset_count": (
+                                state["continuity_reset_count"]
+                            ),
+                            "recovery_hysteresis_pct": (
+                                self._effective_recovery_hysteresis(state)
+                            ),
+                        },
+                        events,
+                    )
+
+                # Escalate an uninterrupted sustained breach to CRITICAL.
+                if (
+                    state["sustained_emitted"]
+                    and not state["critical_emitted"]
+                    and duration >= self._critical_duration_seconds
+                ):
+                    state["critical_emitted"] = True
+
+                    self._emit(
+                        {
+                            "anomaly_type": self._sustained_type(
+                                state["condition"]
+                            ),
+                            "condition": state["condition"],
+                            "status": "ESCALATED",
+                            "severity": "CRITICAL",
+                            "container_id": container_id,
+                            "first_seen_at": self._iso(
+                                state["first_seen_at"]
+                            ),
+                            "last_seen_at": self._iso(timestamp),
+                            "duration_seconds": duration,
+                            "observation_count": state["observation_count"],
+                            "latest_humidity_pct": humidity,
+                            "notification_required": True,
+                            "critical_duration_seconds": (
+                                self._critical_duration_seconds
+                            ),
+                        },
+                        events,
+                    )
 
         if state is None and condition is not None:
             self._start_breach(
@@ -411,6 +508,7 @@ class HumidityAnomalyMonitor:
     def _sustained_type(condition):
         if condition == "ABOVE_MAXIMUM":
             return "HUMIDITY_HIGH_SUSTAINED"
+
         return "HUMIDITY_LOW_SUSTAINED"
 
     def get_active_humidity_alert(self, container_id):
@@ -425,7 +523,9 @@ class HumidityAnomalyMonitor:
 
         return {
             "parameter": "humidity_pct",
-            "severity": "WARNING",
+            "severity": (
+                "CRITICAL" if state["critical_emitted"] else "WARNING"
+            ),
             "condition": state["condition"],
             "observed_value": state["latest_value"],
             "recommended_min": state["recommended_min"],
@@ -443,4 +543,7 @@ class HumidityAnomalyMonitor:
     @property
     def history(self):
         """Return copies of emitted sustained and recovery events."""
-        return tuple(dict(record) for record in self._history)
+        return tuple(
+            dict(record)
+            for record in self._history
+        )

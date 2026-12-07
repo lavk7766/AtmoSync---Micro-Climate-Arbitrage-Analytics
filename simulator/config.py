@@ -53,6 +53,30 @@ HUMIDITY_ANOMALY_SUSTAINED_DURATION_SECONDS = 60.0
 # before the active humidity alert is recovered.
 # The monitor caps this margin at half the product's humidity range.
 HUMIDITY_ANOMALY_RECOVERY_HYSTERESIS_PCT = 1.0
+# Alert severity escalation
+# Prototype operational escalation settings, not food-safety limits.
+
+# Escalate an uninterrupted product-range breach to CRITICAL
+# after this duration.
+ALERT_CRITICAL_SUSTAINED_DURATION_SECONDS = 300.0
+
+
+# Sensor freshness monitoring
+# Timeouts are derived from the configured simulated sampling interval.
+
+# Number of missed telemetry intervals before a WARNING.
+SENSOR_STALE_WARNING_MISSED_INTERVALS = 3
+
+# Number of missed telemetry intervals before a CRITICAL escalation.
+SENSOR_STALE_CRITICAL_MISSED_INTERVALS = 12
+
+SENSOR_STALE_WARNING_AFTER_SECONDS = (
+    SIMULATION_INTERVAL_SECONDS * SENSOR_STALE_WARNING_MISSED_INTERVALS
+)
+
+SENSOR_STALE_CRITICAL_AFTER_SECONDS = (
+    SIMULATION_INTERVAL_SECONDS * SENSOR_STALE_CRITICAL_MISSED_INTERVALS
+)
 
 
 # Event settings
