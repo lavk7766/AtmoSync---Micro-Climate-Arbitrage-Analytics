@@ -1,0 +1,21 @@
+﻿diff --git a/simulator/sensor_simulator.py b/simulator/sensor_simulator.py
+index 863b934..36e44d4 100644
+--- a/simulator/sensor_simulator.py
++++ b/simulator/sensor_simulator.py
+@@ -625,12 +625,12 @@ def main():
+                 print("\nConfigured event limit reached.")
+                 break
+
+-            # Keep the configured idle interval consistent with simulated time.
+-        real_sleep_seconds = (
+-            SIMULATION_INTERVAL_SECONDS / SIMULATION_TIME_MULTIPLIER
++                     # Keep the configured idle interval consistent with simulated time.
++            real_sleep_seconds = (
++                SIMULATION_INTERVAL_SECONDS / SIMULATION_TIME_MULTIPLIER
+             )
+
+-        time.sleep(real_sleep_seconds)
++            time.sleep(real_sleep_seconds)
+
+     except KeyboardInterrupt:
+         print("\nAtmoSync Simulator Stopped.")

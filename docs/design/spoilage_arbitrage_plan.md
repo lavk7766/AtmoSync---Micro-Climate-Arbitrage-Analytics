@@ -391,3 +391,41 @@ All tests are planned and have not yet been executed.
 These assumptions are provisional and require approval.
 Temperature and humidity excursion alerts are not yet
 implemented.
+
+## 8. PostgreSQL Implementation and Arbitrage Readiness Update (2026-12-07)
+
+### Completed implementation
+- Migrated the core data pipeline from Snowflake to Supabase PostgreSQL.
+- Loaded five synthetic container metadata records and 20 product spoilage reference records.
+- Loaded 50,518 monthly commodity price records.
+- Validated live Kafka-to-PostgreSQL ingestion with 25 telemetry events.
+- Implemented and validated mart_spoilage_risk.
+- Corrected floating-point precision at the 25% and 50% risk boundaries.
+- Passed 16 synthetic spoilage validation checks.
+- Passed 10 live simulation spoilage validation checks using 400 locally replayed telemetry events.
+- Passed 50 core dbt regression tests with zero errors and warnings.
+- Verified BI reader access to the spoilage risk mart.
+### Commodity price coverage
+- Total reference products: 20.
+- Products with direct commodity price matches: 2.
+- Products without matching price data: 18.
+- Banana Europe benchmark: 1.10 USD/kg.
+- Banana US benchmark: 1.18 USD/kg.
+- Orange benchmark: 0.75 USD/kg.
+- Latest available benchmark month: October 2026.
+### Arbitrage blockers
+- raw.raw_market_prices contains zero records.
+- raw.raw_route_info contains zero records.
+- Candidate market coordinates are unavailable.
+- Verified local market selling prices are unavailable.
+- Transportation costs are unavailable.
+- Monthly global benchmark prices must not be treated as local market prices.
+### Final decision and limitations
+
+The spoilage risk mart is implemented and validated as an assumption-based prototype. Operational arbitrage implementation is deferred pending required market and route datasets and team approval.
+
+No artificial market prices or transport costs have been inserted into the shared PostgreSQL database.
+
+Twelve historical dataset dbt tests remain deferred because the corresponding raw tables are empty.
+
+The existing arbitrage formulas and proposed validation tests are retained for future implementation. Earlier status statements in this document represent historical development stages; this update reflects the verified status on 7 December 2026.

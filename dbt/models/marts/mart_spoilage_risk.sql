@@ -233,17 +233,38 @@ select
     cumulative_aged_hours,
     remaining_shelf_life_hours,
 
-    remaining_shelf_life_hours
-        / nullif(initial_shelf_life_hours, 0)
-        * 100 as remaining_shelf_life_pct,
+            cast(
+        round(
+            cast(
+                remaining_shelf_life_hours
+                / nullif(initial_shelf_life_hours, 0)
+                * 100 as numeric(30, 15)
+            ),
+            8
+        ) as double precision
+    ) as remaining_shelf_life_pct,
 
     case
-        when remaining_shelf_life_hours
-             / nullif(initial_shelf_life_hours, 0) * 100 <= 25
+        when round(
+            cast(
+                remaining_shelf_life_hours
+                / nullif(initial_shelf_life_hours, 0)
+                * 100 as numeric(30, 15)
+            ),
+            8
+        ) <= 25
             then 'HIGH_RISK'
-        when remaining_shelf_life_hours
-             / nullif(initial_shelf_life_hours, 0) * 100 <= 50
+
+        when round(
+            cast(
+                remaining_shelf_life_hours
+                / nullif(initial_shelf_life_hours, 0)
+                * 100 as numeric(30, 15)
+            ),
+            8
+        ) <= 50
             then 'WARNING'
+
         else 'NORMAL'
     end as risk_level,
 
