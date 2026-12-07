@@ -2,6 +2,10 @@ import json
 import math
 import time
 from datetime import timedelta
+from ingestion.active_alert_repository import (
+    load_active_alert_episodes,
+    load_last_valid_telemetry_timestamps,
+)
 
 from simulator import product_reference
 from simulator.config import (
@@ -283,7 +287,81 @@ def create_humidity_fault_injector(
     }
 
     return injector, details, "active"
+def restore_persisted_alert_state(
+    containers,
+    product_references,
+    alert_lifecycle,
+    alert_event_manager,
+    temperature_anomaly_monitor,
+    humidity_anomaly_monitor,
+    sensor_freshness_monitor,
+    restored_at,
+):
+    """Restore persisted alert and telemetry state before simulation."""
 
+    # Read the persisted snapshot.
+    active_episodes = load_active_alert_episodes()
+    last_seen_by_container = (
+        load_last_valid_telemetry_timestamps()
+    )
+
+    # Restore event identity first, so later transitions reuse
+    # the original episode IDs.
+    restored_episode_count = (
+        alert_event_manager.restore_active_episodes(
+            active_episodes
+        )
+    )
+
+    restored_lifecycle_count = (
+        alert_lifecycle.restore_active_alerts(
+            active_episodes
+        )
+    )
+
+    restored_temperature_count = (
+        temperature_anomaly_monitor.restore_active_breaches(
+            active_episodes,
+            product_references,
+            restored_at,
+        )
+    )
+
+    restored_humidity_count = (
+        humidity_anomaly_monitor.restore_active_breaches(
+            active_episodes,
+            product_references,
+            restored_at,
+        )
+    )
+
+    # Restore persisted reading timestamps before registering containers.
+    restored_telemetry_count = (
+        sensor_freshness_monitor.restore_last_seen(
+            last_seen_by_container
+        )
+    )
+
+    # setdefault preserves restored timestamps for existing containers.
+    sensor_freshness_monitor.register_containers(
+        containers,
+        restored_at,
+    )
+
+    restored_stale_count = (
+        sensor_freshness_monitor.restore_active_stale_sensors(
+            active_episodes
+        )
+    )
+
+    return {
+        "active_episodes": restored_episode_count,
+        "lifecycle_alerts": restored_lifecycle_count,
+        "temperature_breaches": restored_temperature_count,
+        "humidity_breaches": restored_humidity_count,
+        "telemetry_timestamps": restored_telemetry_count,
+        "stale_sensor_alerts": restored_stale_count,
+    }
 
 def main():
     containers = create_containers()
@@ -346,17 +424,29 @@ def main():
     )
 
     try:
+        # Restore persisted state before starting new telemetry.
+        run_started_at = simulation_clock.now()
+
+        restoration_summary = restore_persisted_alert_state(
+            containers=containers,
+            product_references=product_references,
+            alert_lifecycle=alert_lifecycle,
+            alert_event_manager=alert_event_manager,
+            temperature_anomaly_monitor=temperature_anomaly_monitor,
+            humidity_anomaly_monitor=humidity_anomaly_monitor,
+            sensor_freshness_monitor=sensor_freshness_monitor,
+            restored_at=run_started_at,
+        )
+
+        print("\nPersisted state restored:")
+        for name, count in restoration_summary.items():
+            print(f"  {name}: {count}")
+
         # Initialize independent telemetry and alert Kafka producers.
         producer = TelemetryProducer()
         alert_producer = AlertEventProducer()
 
         # Start fault schedules after both producers are ready.
-        run_started_at = simulation_clock.now()
-
-        sensor_freshness_monitor.register_containers(
-            containers,
-            run_started_at,
-        )
         fault_injector, fault_details, fault_status = (
             create_temperature_fault_injector(
                 containers,

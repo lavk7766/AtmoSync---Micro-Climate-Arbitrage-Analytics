@@ -131,13 +131,18 @@ def test_invalid_humidity_schedule_settings_are_rejected(
 
 def test_main_passes_humidity_injector_to_event_builder(monkeypatch):
     class FakeAlertLifecycleManager:
+        def restore_active_alerts(self, episodes):
+            return 0
+
         def process_event(self, event, alert_result):
             return []
-
     class FakeTemperatureAnomalyMonitor:
         def __init__(self, **kwargs):
             pass
-
+        def restore_active_breaches(
+            self, episodes, product_references, restored_at
+        ):
+            return 0
         def process_event(self, event, product_reference):
             return []
 
@@ -146,7 +151,10 @@ def test_main_passes_humidity_injector_to_event_builder(monkeypatch):
     class FakeHumidityAnomalyMonitor:
         def __init__(self, **kwargs):
             pass
-
+        def restore_active_breaches(
+        self, episodes, product_references, restored_at
+    ):
+            return 0
         def process_event(self, event, product_reference):
             return []
 
@@ -229,6 +237,16 @@ def test_main_passes_humidity_injector_to_event_builder(monkeypatch):
             "alert_count": 0,
             "alerts": [],
         },
+    )
+    monkeypatch.setattr(
+        simulator,
+        "load_active_alert_episodes",
+        lambda: [],
+    )
+    monkeypatch.setattr(
+        simulator,
+        "load_last_valid_telemetry_timestamps",
+        lambda: {},
     )
 
     simulator.main()

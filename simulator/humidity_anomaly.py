@@ -200,7 +200,120 @@ class HumidityAnomalyMonitor:
                 product_reference.product_stage_or_variety
             ),
         }
+    def restore_active_breaches(
+        self,
+        episodes,
+        product_references,
+        restored_at,
+    ):
+        """Restore unresolved humidity breaches after a restart."""
+        if not isinstance(episodes, (list, tuple)):
+            raise TypeError("episodes must be a list or tuple")
 
+        if not isinstance(product_references, Mapping):
+            raise TypeError("product_references must be a mapping")
+
+        timestamp = self._parse_timestamp(restored_at)
+        restored = 0
+
+        for record in episodes:
+            if not isinstance(record, Mapping):
+                raise TypeError("Each episode must be a mapping")
+
+            if record.get("parameter") != "humidity_pct":
+                continue
+            if record.get("alert_type") not in {
+                "HUMIDITY_HIGH",
+                "HUMIDITY_LOW",
+            }:
+                continue
+            if record.get("status") in {
+                "RECOVERED",
+                "RESOLVED",
+                "OBSERVED",
+            }:
+                continue
+
+            container_id = self._container_id(record)
+            product_reference = product_references.get(container_id)
+
+            if product_reference is None:
+                raise ValueError(
+                    f"Missing product reference for {container_id}"
+                )
+
+            condition = record.get("condition")
+
+            if condition not in {"ABOVE_MAXIMUM", "BELOW_MINIMUM"}:
+                raise ValueError(
+                    f"Invalid restored humidity condition: {condition}"
+                )
+
+            severity = str(record.get("severity", "")).upper()
+
+            if severity not in {"WARNING", "CRITICAL"}:
+                raise ValueError(
+                    f"Invalid restored humidity severity: {severity}"
+                )
+
+            status = record.get("status")
+            interrupted = status == "INTERRUPTED"
+
+            sustained_emitted = (
+                not interrupted
+                and (
+                    status in {"SUSTAINED", "ESCALATED", "ACKNOWLEDGED"}
+                    or severity == "CRITICAL"
+                )
+            )
+            critical_emitted = (
+                not interrupted and severity == "CRITICAL"
+            )
+
+            recommended_min = (
+                record.get("recommended_min")
+                if record.get("recommended_min") is not None
+                else product_reference.humidity_min_pct
+            )
+            recommended_max = (
+                record.get("recommended_max")
+                if record.get("recommended_max") is not None
+                else product_reference.humidity_max_pct
+            )
+
+            if recommended_min > recommended_max:
+                raise ValueError(
+                    "Restored humidity minimum exceeds maximum"
+                )
+
+            if container_id in self._breaches:
+                raise ValueError(
+                    f"Humidity breach already exists for {container_id}"
+                )
+
+            self._breaches[container_id] = {
+                "container_id": container_id,
+                "condition": condition,
+                "first_seen_at": timestamp,
+                "last_seen_at": timestamp,
+                "latest_value": record.get("observed_value"),
+                "observation_count": 0,
+                "sustained_emitted": sustained_emitted,
+                "critical_emitted": critical_emitted,
+                "continuity_reset_count": 0,
+                "recommended_min": recommended_min,
+                "recommended_max": recommended_max,
+                "product_name": product_reference.product_name,
+                "product_stage_or_variety": (
+                    product_reference.product_stage_or_variety
+                ),
+            }
+
+            self._last_observations.pop(container_id, None)
+
+            restored += 1
+
+        return restored
     def _emit(self, record, events):
         snapshot = dict(record)
         events.append(snapshot)

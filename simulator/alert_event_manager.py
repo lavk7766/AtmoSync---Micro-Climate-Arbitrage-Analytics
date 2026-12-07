@@ -103,7 +103,11 @@ class AlertEventManager:
     def _parameter(record):
         parameter = record.get("parameter")
 
-        if parameter in ("temperature_c", "humidity_pct"):
+        if parameter in (
+            "temperature_c",
+            "humidity_pct",
+            "sensor_freshness",
+        ):
             return parameter
 
         anomaly_type = str(record.get("anomaly_type", "")).upper()
@@ -213,6 +217,95 @@ class AlertEventManager:
     def _episode_key(self, container_id, parameter, alert_type):
         return container_id, parameter, alert_type
 
+    def restore_active_episodes(self, episodes):
+        """Restore unresolved alert episodes loaded from PostgreSQL."""
+        if not isinstance(episodes, (list, tuple)):
+            raise TypeError("episodes must be a list or tuple")
+
+        restored = 0
+
+        for record in episodes:
+            if not isinstance(record, Mapping):
+                raise TypeError("Each episode must be a mapping")
+
+            status = record.get("status")
+
+            if status not in ALLOWED_STATUSES or status in {
+                "ONGOING",
+                "RECOVERED",
+                "RESOLVED",
+                "OBSERVED",
+            }:
+                raise ValueError(
+                    f"Cannot restore inactive alert status: {status}"
+                )
+
+            episode_id = record.get("episode_id")
+
+            if not isinstance(episode_id, str) or not episode_id.strip():
+                raise ValueError(
+                    "Restored episode must contain a valid episode_id"
+                )
+
+            container_id = self._container_id(record)
+            parameter = self._parameter(record)
+            alert_type = self._alert_type(record, parameter)
+
+            severity = str(record.get("severity", "")).upper()
+
+            if severity not in ALLOWED_SEVERITIES:
+                raise ValueError(
+                    f"Invalid restored severity: {severity}"
+                )
+
+            first_seen = record.get("first_seen_at")
+
+            if first_seen is None:
+                raise ValueError(
+                    "Restored episode must contain first_seen_at"
+                )
+
+            first_seen_at = self._iso(
+                self._parse_timestamp(first_seen)
+            )
+
+            last_seen = record.get("last_seen_at") or first_seen
+
+            last_seen_at = self._iso(
+                self._parse_timestamp(last_seen)
+            )
+
+            key = self._episode_key(
+                container_id,
+                parameter,
+                alert_type,
+            )
+
+            existing = self._active_episodes.get(key)
+
+            if (
+                existing is not None
+                and existing["episode_id"] != episode_id
+            ):
+                raise ValueError(
+                    "Conflicting active episodes for the same alert key"
+                )
+
+            self._active_episodes[key] = {
+                "episode_id": episode_id.strip(),
+                "container_id": container_id,
+                "parameter": parameter,
+                "alert_type": alert_type,
+                "condition": record.get("condition"),
+                "severity": severity,
+                "first_seen_at": first_seen_at,
+                "last_seen_at": last_seen_at,
+                "status": status,
+            }
+
+            restored += 1
+
+        return restored
     def _create_episode_id(
         self,
         container_id,
@@ -294,7 +387,7 @@ class AlertEventManager:
             or record.get("stale_since")
         )
 
-        if supplied_first_seen is None and state is not None:
+        if state is not None:
             first_seen_at = state["first_seen_at"]
         elif supplied_first_seen is None:
             first_seen_at = event_ts
@@ -589,3 +682,67 @@ class AlertEventManager:
             dict(record)
             for record in self._history
         )
+    def restore_active_alerts(self, episodes):
+        """Restore active temperature and humidity alerts."""
+        if not isinstance(episodes, (list, tuple)):
+            raise TypeError("episodes must be a list or tuple")
+
+        restored = 0
+
+        for episode in episodes:
+            if not isinstance(episode, Mapping):
+                raise TypeError("Each episode must be a mapping")
+
+            container_id = episode.get("container_id")
+            parameter = episode.get("parameter")
+
+            if not isinstance(container_id, str) or not container_id.strip():
+                raise ValueError("Invalid restored container_id")
+
+            container_id = container_id.strip().upper()
+
+            if parameter not in ("temperature_c", "humidity_pct"):
+                continue
+
+            severity = str(episode.get("severity", "")).upper()
+
+            if severity not in ("WARNING", "CRITICAL"):
+                raise ValueError(
+                    f"Invalid restored severity: {severity}"
+                )
+
+            first_seen_at = self._normalize_timestamp(
+                episode["first_seen_at"]
+            )
+
+            last_seen_at = self._normalize_timestamp(
+                episode.get("last_seen_at") or episode["first_seen_at"]
+            )
+
+            key = (container_id, parameter)
+
+            restored_record = {
+                "container_id": container_id,
+                "parameter": parameter,
+                "severity": severity,
+                "condition": episode.get("condition"),
+                "first_seen_at": first_seen_at,
+                "last_seen_at": last_seen_at,
+                "latest_value": episode.get("observed_value"),
+                "recommended_min": episode.get("recommended_min"),
+                "recommended_max": episode.get("recommended_max"),
+                "observation_count": 1,
+                "status": "ACTIVE",
+            }
+
+            existing = self._active_alerts.get(key)
+
+            if existing is not None and existing != restored_record:
+                raise ValueError(
+                    "Conflicting active lifecycle alert"
+                )
+
+            self._active_alerts[key] = restored_record
+            restored += 1
+
+        return restored

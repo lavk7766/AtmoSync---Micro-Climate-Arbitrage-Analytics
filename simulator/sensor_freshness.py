@@ -111,7 +111,112 @@ class SensorFreshnessMonitor:
         snapshot = dict(record)
         events.append(snapshot)
         self._history.append(dict(snapshot))
+    def restore_last_seen(self, last_seen_by_container):
+        """Restore the last valid telemetry timestamp for each container."""
+        if not isinstance(last_seen_by_container, Mapping):
+            raise TypeError(
+                "last_seen_by_container must be a mapping"
+            )
 
+        restored = 0
+
+        for container_id, value in last_seen_by_container.items():
+            container_id = self._validate_container_id(container_id)
+            timestamp = self._parse_timestamp(value)
+
+            # PostgreSQL's persisted observation time is authoritative.
+            self._last_seen_at[container_id] = timestamp
+            restored += 1
+
+        return restored
+
+    def restore_active_stale_sensors(self, episodes):
+        """Restore unresolved stale-sensor alerts from PostgreSQL."""
+        if not isinstance(episodes, (list, tuple)):
+            raise TypeError("episodes must be a list or tuple")
+
+        restored = 0
+
+        for record in episodes:
+            if not isinstance(record, Mapping):
+                raise TypeError("Each episode must be a mapping")
+
+            if (
+                record.get("parameter") != "sensor_freshness"
+                and record.get("alert_type") != "SENSOR_STALE"
+            ):
+                continue
+
+            status = record.get("status")
+
+            if status in {"RECOVERED", "RESOLVED", "OBSERVED"}:
+                continue
+
+            if status not in {
+                "NEW",
+                "SUSTAINED",
+                "ESCALATED",
+                "INTERRUPTED",
+                "ACKNOWLEDGED",
+            }:
+                raise ValueError(
+                    f"Unsupported restored stale status: {status}"
+                )
+
+            container_id = self._validate_container_id(
+                record.get("container_id")
+            )
+
+            severity = str(record.get("severity", "")).upper()
+
+            if severity not in {"WARNING", "CRITICAL"}:
+                raise ValueError(
+                    f"Invalid restored stale severity: {severity}"
+                )
+
+            last_seen_value = (
+                record.get("last_seen_at")
+                or record.get("last_valid_event_at")
+            )
+
+            if last_seen_value is None:
+                raise ValueError(
+                    "Restored stale alert must contain last_seen_at"
+                )
+
+            last_seen = self._parse_timestamp(last_seen_value)
+
+            first_seen_value = record.get("first_seen_at")
+
+            if first_seen_value is None:
+                raise ValueError(
+                    "Restored stale alert must contain first_seen_at"
+                )
+
+            first_detected = self._parse_timestamp(first_seen_value)
+
+            existing_last_seen = self._last_seen_at.get(container_id)
+
+            if (
+                existing_last_seen is None
+                or last_seen > existing_last_seen
+            ):
+                self._last_seen_at[container_id] = last_seen
+
+            if container_id in self._stale_states:
+                raise ValueError(
+                    f"Stale state already exists for {container_id}"
+                )
+
+            self._stale_states[container_id] = {
+                "severity": severity,
+                "first_detected_at": first_detected,
+                "critical_emitted": severity == "CRITICAL",
+            }
+
+            restored += 1
+
+        return restored
     def register_containers(self, container_ids, start_time):
         """Register containers at simulator startup.
 

@@ -1,4 +1,3 @@
-
 from collections.abc import Mapping
 from datetime import datetime, timezone
 
@@ -7,10 +6,8 @@ class AlertLifecycleManager:
     """
     Track new, ongoing and recovered alerts during a simulator run.
 
-    Notifications are required for NEW and RECOVERED transitions.
-    ONGOING readings update the active alert without another notification.
-
-    State is held in memory and is not persisted across restarts.
+    Active threshold-alert state can be restored from PostgreSQL
+    using restore_active_alerts() when the simulator restarts.
     """
 
     def __init__(self):
@@ -56,6 +53,135 @@ class AlertLifecycleManager:
             .isoformat()
             .replace("+00:00", "Z")
         )
+
+    def restore_active_alerts(self, episodes):
+        """Restore unresolved temperature and humidity threshold alerts."""
+
+        if not isinstance(episodes, (list, tuple)):
+            raise TypeError("episodes must be a list or tuple")
+
+        allowed_alert_types = {
+            "temperature_c": {"TEMP_HIGH", "TEMP_LOW"},
+            "humidity_pct": {"HUMIDITY_HIGH", "HUMIDITY_LOW"},
+        }
+
+        active_statuses = {
+            "NEW",
+            "ONGOING",
+            "SUSTAINED",
+            "ESCALATED",
+            "INTERRUPTED",
+            "ACKNOWLEDGED",
+        }
+
+        restored = 0
+
+        for episode in episodes:
+            if not isinstance(episode, Mapping):
+                raise TypeError("Each episode must be a mapping")
+
+            parameter = episode.get("parameter")
+
+            # Only temperature and humidity threshold alerts belong
+            # to this lifecycle manager.
+            if parameter not in (
+                "temperature_c",
+                "humidity_pct",
+            ):
+                continue
+
+            # Exclude other alert types, such as rate-of-change alerts.
+            if episode.get("alert_type") not in allowed_alert_types[parameter]:
+                continue
+
+            status = episode.get("status")
+
+            if status in {
+                "RECOVERED",
+                "RESOLVED",
+                "OBSERVED",
+            }:
+                continue
+
+            if status not in active_statuses:
+                raise ValueError(
+                    f"Unsupported restored alert status: {status}"
+                )
+
+            container_id = episode.get("container_id")
+
+            if (
+                not isinstance(container_id, str)
+                or not container_id.strip()
+            ):
+                raise ValueError(
+                    "Invalid restored container_id"
+                )
+
+            container_id = container_id.strip().upper()
+
+            severity = str(
+                episode.get("severity", "")
+            ).upper()
+
+            if severity not in ("WARNING", "CRITICAL"):
+                raise ValueError(
+                    f"Invalid restored severity: {severity}"
+                )
+
+            condition = episode.get("condition")
+
+            if condition not in (
+                "ABOVE_MAXIMUM",
+                "BELOW_MINIMUM",
+            ):
+                raise ValueError(
+                    f"Invalid restored condition: {condition}"
+                )
+
+            first_seen_value = episode.get("first_seen_at")
+
+            if first_seen_value is None:
+                raise ValueError(
+                    "Restored episode must contain first_seen_at"
+                )
+
+            first_seen_at = self._normalize_timestamp(
+                first_seen_value
+            )
+
+            last_seen_at = self._normalize_timestamp(
+                episode.get("last_seen_at") or first_seen_value
+            )
+
+            key = (container_id, parameter)
+
+            restored_record = {
+                "container_id": container_id,
+                "parameter": parameter,
+                "severity": severity,
+                "condition": condition,
+                "first_seen_at": first_seen_at,
+                "last_seen_at": last_seen_at,
+                "latest_value": episode.get("observed_value"),
+                "recommended_min": episode.get("recommended_min"),
+                "recommended_max": episode.get("recommended_max"),
+                "observation_count": 1,
+                "status": "ACTIVE",
+            }
+
+            existing = self._active_alerts.get(key)
+
+            if existing is not None:
+                raise ValueError(
+                    f"Alert already exists for {container_id} "
+                    f"and {parameter}"
+                )
+
+            self._active_alerts[key] = restored_record
+            restored += 1
+
+        return restored
 
     def process_event(self, event, alert_result):
         """

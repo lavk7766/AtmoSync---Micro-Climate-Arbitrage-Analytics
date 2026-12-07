@@ -28,6 +28,17 @@ def mock_alert_event_producer(monkeypatch):
         "AlertEventProducer",
         FakeAlertEventProducer,
     )
+    monkeypatch.setattr(
+        simulator,
+        "load_active_alert_episodes",
+        lambda: [],
+    )
+
+    monkeypatch.setattr(
+        simulator,
+        "load_last_valid_telemetry_timestamps",
+        lambda: {},
+    )
 def test_simulator_stops_at_configured_event_limit(monkeypatch, capsys):
     published_events = []
 
@@ -236,12 +247,25 @@ def test_simulator_closes_producer_when_publishing_fails(monkeypatch):
 
 def test_simulator_passes_correct_product_reference(monkeypatch):
     anomaly_calls = []
+
     class FakeAlertLifecycleManager:
+        def restore_active_alerts(self, episodes):
+            return 0
+
         def process_event(self, event, alert_result):
             return []
+
     class FakeTemperatureAnomalyMonitor:
         def __init__(self, **kwargs):
             pass
+
+        def restore_active_breaches(
+            self,
+            episodes,
+            product_references,
+            restored_at,
+        ):
+            return 0
 
         def process_event(self, event, product_reference):
             anomaly_calls.append(
@@ -256,6 +280,13 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         def __init__(self, **kwargs):
             pass
 
+        def restore_active_breaches(
+            self,
+            episodes,
+            product_references,
+            restored_at,
+        ):
+            return 0
 
         def process_event(self, event, product_reference):
             return []
@@ -274,25 +305,16 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         FakeTemperatureAnomalyMonitor,
     )
     monkeypatch.setattr(
-    simulator,
-    "HumidityAnomalyMonitor",
-    FakeHumidityAnomalyMonitor,
+        simulator,
+        "HumidityAnomalyMonitor",
+        FakeHumidityAnomalyMonitor,
     )
+
     apple_reference = object()
     banana_reference = object()
 
     loader_calls = []
     event_calls = []
-
-    class FakeHumidityAnomalyMonitor:
-        def __init__(self, **kwargs):
-            pass
-
-        def process_event(self, event, product_reference):
-            return []
-
-        def get_active_humidity_alert(self, container_id):
-            return None
 
     class FakeProducer:
         def send_event(self, event):
@@ -318,7 +340,10 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         fault_injector=None,
     ):
         event_calls.append((container_id, product_reference))
-        return {"container_id": container_id}
+
+        return {
+            "container_id": container_id,
+        }
 
     monkeypatch.setattr(
         simulator,
@@ -336,20 +361,26 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         "load_product_references_for_containers",
         fake_loader,
     )
-    monkeypatch.setattr(simulator, "TelemetryProducer", FakeProducer)
+    monkeypatch.setattr(
+        simulator,
+        "TelemetryProducer",
+        FakeProducer,
+    )
     monkeypatch.setattr(
         simulator,
         "build_sensor_event",
         fake_build_event,
     )
-    monkeypatch.setattr(simulator, "event_to_dict", lambda event: event)
+    monkeypatch.setattr(
+        simulator,
+        "event_to_dict",
+        lambda event: event,
+    )
     monkeypatch.setattr(
         simulator,
         "validate_event",
         lambda event: (True, "Event is valid"),
     )
-
-    # This test verifies reference forwarding, not alert evaluation.
     monkeypatch.setattr(
         simulator,
         "evaluate_sensor_alerts",
@@ -368,11 +399,11 @@ def test_simulator_passes_correct_product_reference(monkeypatch):
         ("CONT001", apple_reference),
         ("CONT002", banana_reference),
     ]
+
     assert anomaly_calls == [
         ("CONT001", apple_reference),
         ("CONT002", banana_reference),
     ]
-
 def test_metadata_failure_prevents_kafka_connection(monkeypatch):
     producer_attempts = []
 
