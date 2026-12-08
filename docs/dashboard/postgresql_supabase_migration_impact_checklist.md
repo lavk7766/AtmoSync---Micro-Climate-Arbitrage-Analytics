@@ -115,6 +115,59 @@ Read-only validation against `AtmoSync PostgreSQL` established:
 
 Do not attribute the pause to a producer, broker, consumer, or dbt failure without supporting evidence. Do not mark upstream ingestion validation as passed. No production data, permissions, refresh jobs, or dashboard publication settings were changed during this investigation.
 
+### 6.2 Dashboard 10 PostgreSQL Migration and UI Verification — 8 December 2026
+
+**Status: PostgreSQL migration components verified in Superset; full dashboard publication validation remains pending.**
+
+The following Dashboard 10 components were verified against the available PostgreSQL marts:
+
+| Component | PostgreSQL source | Superset result / verification |
+|---|---|---|
+| Total Monitored Containers | `marts.mart_container_latest` | 5 |
+| Average Container Temperature | `marts.mart_container_latest` | 7.27 °C |
+| Average Container Humidity | `marts.mart_container_latest` | 91.83 %RH |
+| Average Container Vibration | `marts.mart_container_latest` | 0.4732 g |
+| Container Data Quality (%) | `marts.mart_spoilage_risk` | 100.00% |
+| Data Freshness (Hours) | `marts.mart_container_latest` | 47.14 hours at dashboard verification |
+| Container Health Overview | `marts.mart_spoilage_risk` | Five container records displayed |
+| Commodity Price Validation Table | `marts.mart_product_price_status` | Loaded PostgreSQL records without Snowflake connection error |
+| Commodity Latest Price Comparison | `marts.mart_product_price_status` | Three valid records displayed |
+
+The migrated commodity comparison returned:
+
+| Commodity | MAX(latest_price_per_kg) |
+|---|---:|
+| banana, europe | 1.10 |
+| banana, us | 1.18 |
+| orange | 0.75 |
+
+A `commodity IS NOT NULL` filter was applied to exclude the null category. The chart was saved by overwriting the existing chart definition and verified on Dashboard 10.
+
+**Dashboard layout and filter verification:**
+
+- The broken duplicate Snowflake `Commodity Latest Price Comparison` entry was removed from the dashboard layout only. Its saved chart definition was not deleted.
+- The PostgreSQL comparison chart remained visible with its three records after dashboard refresh.
+- `Container ID` filter displayed five options.
+- `Container ID (Latest KPI)` filter displayed five options.
+- The commodity validation table loaded successfully from PostgreSQL without a Snowflake connection error.
+- Dashboard 10 remained Draft and unpublished.
+
+**Historical chart limitations:**
+
+Historical telemetry, timestamp-gap, null-count, and commodity price-trend/change charts remain connected to Snowflake. They displayed connection error `390913 (08001)` because the Snowflake trial had ended and virtual warehouses were suspended. These chart definitions were preserved rather than replaced with incomplete latest-only PostgreSQL data.
+
+The PostgreSQL marts currently inspected do not provide the full historical telemetry or previous-month/year commodity fields required to reproduce those charts accurately.
+
+**Remaining validation:**
+
+- Independently compare all displayed KPI values with a dated SQL evidence snapshot.
+- Verify timestamp timezone, freshness, and source-data continuity after a confirmed upstream refresh.
+- Validate alert queries, thresholds, and notification delivery.
+- Obtain pipeline-owner evidence for upstream ingestion continuity and refresh status.
+- Obtain team approval before dashboard publication.
+
+This UI verification does not establish upstream pipeline continuity or complete historical chart migration. No production data, permissions, refresh jobs, or publication settings were changed as part of this dashboard verification.
+
 ## 7. Dashboard 10 Publication Gate
 
 Dashboard 10, `AtmoSync Container Monitoring Dashboard`, remains Draft and unpublished.
