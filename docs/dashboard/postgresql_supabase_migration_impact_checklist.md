@@ -86,6 +86,35 @@ Before BI sign-off, record evidence for:
 
 Record the test date, target database/schema, source snapshot or refresh identifier, expected result, actual result, and evidence location. Mark unavailable evidence as pending rather than passed.
 
+### 6.1 PostgreSQL Telemetry Freshness Investigation — 8 December 2026
+
+**Status: Investigation pending; upstream root cause not established.**
+
+Read-only validation against `AtmoSync PostgreSQL` established:
+
+- `staging.stg_container_telemetry` contains 25 records across five containers (CONT001–CONT005), with five readings per container.
+- All 25 records have source type `synthetic_simulated` and belong to Kafka topic `atmosync_live_demo_20261206`, partition 0, offsets 0–24.
+- All records share ingestion timestamp `2026-12-06 14:50:54.195453 UTC`.
+- The latest event timestamps are approximately `2026-12-06 14:48:16 UTC`.
+- The latest ingestion timestamps in staging and `marts.mart_container_latest` match.
+- Independently calculated mart freshness was 45.65 hours at the time of validation. The Superset freshness KPI formula was verified and is functioning correctly.
+- The staging topic/source aggregation returned only this one topic and source type.
+
+**Access limitations:**
+
+- The BI account was denied access to schemas `raw` and `realtime`.
+- SQL Lab blocked the attempted `information_schema.tables` query.
+- Therefore, raw-event delivery, Kafka producer/broker activity, consumer activity, and upstream ingestion continuity could not be independently verified.
+
+**Pending pipeline-owner evidence:**
+
+- Confirm whether newer events were produced after the recorded batch.
+- Verify Kafka topic/partition activity, consumer progress, and ingestion job status.
+- Confirm the expected ingestion schedule and last successful run.
+- Provide authorized raw-to-staging reconciliation and refresh evidence.
+
+Do not attribute the pause to a producer, broker, consumer, or dbt failure without supporting evidence. Do not mark upstream ingestion validation as passed. No production data, permissions, refresh jobs, or dashboard publication settings were changed during this investigation.
+
 ## 7. Dashboard 10 Publication Gate
 
 Dashboard 10, `AtmoSync Container Monitoring Dashboard`, remains Draft and unpublished.
