@@ -211,6 +211,50 @@ This UI verification does not establish upstream pipeline continuity or complete
 
 These checks were read-only. No production data, dbt models, permissions, refresh jobs, alert settings, shared dataset definitions, or dashboard publication settings were changed.
 
+## 6.4 Existing Superset Alert Audit and PostgreSQL Migration Gaps — 8 December 2026
+
+**Scope and safety:**
+
+- Inspected all eight existing Superset alerts through their configuration pages.
+- All eight alerts were active and configured against the `AtmoSync Snowflake` database.
+- All were scheduled daily at 00:00 UTC, with a four-hour grace period and 90-day log retention.
+- Email notifications and dashboard attachments were configured.
+- Configuration pages were inspected and exited using Cancel. No alert settings were saved, triggered, or modified.
+- Last-run information was visible for only three alerts in the inspected list; successful execution of all eight alerts was not established.
+
+**Container alert migration assessment:**
+
+- `Container Data Quality Alert` checks non-null temperature, humidity, and event timestamp values and triggers below 100%.
+- Its PostgreSQL-equivalent read-only check returned 100.00% completeness across five rows, with zero incomplete rows.
+- This definition does not cover vibration completeness, duplicate events, freshness, or expected container coverage.
+- `AtmoSync Data Freshness Alert` checks the age of the latest ingestion timestamp and triggers above 24 hours.
+- The PostgreSQL latest-container mart contained five rows with non-null ingestion timestamps. All five containers had the same ingestion timestamp and were approximately 50.27 hours old when inspected, exceeding the existing 24-hour threshold.
+- PostgreSQL can represent both metric calculations, but the stale snapshot requires pipeline-owner review. The expected ingestion schedule and last successful upstream refresh remain unconfirmed.
+- The existing global maximum-ingestion calculation should also be reviewed for per-container freshness coverage before migration.
+
+**Commodity alert migration assessment:**
+
+- Inspected six active commodity alerts: Thai rice 5%, soybeans, palm oil, maize, coffee (Arabica), and cocoa.
+- Their existing SQL queries use Snowflake commodity price sources and their configured thresholds are respectively greater than 550, 600, 1250, 260, 8, and 6.
+- The inspected PostgreSQL `marts.mart_product_price_status` contained price rows for banana and orange, while the six alert benchmark commodities had no matching price data.
+- These six alerts cannot currently be migrated as equivalent PostgreSQL alerts using the inspected mart.
+- Before migration, the data owner must provide matching benchmark records and confirm price units, currency, commodity definitions, latest-row selection, and threshold equivalence.
+- Several commodity queries order by price month without an additional tie-breaker. Deterministic latest-row selection should be reviewed during any approved migration.
+
+**Related spoilage-risk context:**
+
+- `marts.mart_spoilage_risk` grouped to five containers, all with `data_quality_status = 'OBSERVED'`, `risk_level = 'NORMAL'`, and `is_assumption_based = true`.
+- These statuses do not independently validate operational product risk or safety and should not be substituted for the existing data-quality alert definition.
+
+**Pending ownership and approval:**
+
+- Pipeline/data owner to confirm ingestion continuity, expected refresh schedule, and remediation of the stale five-container snapshot.
+- Commodity data owner to provide the six missing benchmark series and confirm units, currency, and business thresholds.
+- BI owner to design and validate PostgreSQL alert equivalents only after source and business definitions are approved.
+- Team/project owner to approve any alert schedule, threshold, notification, recipient, or dashboard-attachment changes before implementation.
+
+No alert configuration, database data, production settings, refresh jobs, or dashboard publication settings were changed during this audit. Dashboard 10 remains Draft and unpublished.
+
 ## 7. Dashboard 10 Publication Gate
 
 Dashboard 10, `AtmoSync Container Monitoring Dashboard`, remains Draft and unpublished.
