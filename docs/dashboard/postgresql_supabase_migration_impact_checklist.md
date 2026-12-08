@@ -255,6 +255,70 @@ These checks were read-only. No production data, dbt models, permissions, refres
 
 No alert configuration, database data, production settings, refresh jobs, or dashboard publication settings were changed during this audit. Dashboard 10 remains Draft and unpublished.
 
+
+## 6.5 Existing Dashboard Chart Audit and PostgreSQL Migration Gaps — 9 December 2026
+
+**Scope and verification method:**
+
+- Inspected the saved configurations and query results of all 21 charts previously displaying Snowflake connection errors on Dashboard 10.
+- Each inspected chart was still configured against an existing Snowflake source.
+- Query previews returned zero rows because Snowflake connection error `390913 (08001)` reported that the free trial had ended and virtual warehouses were suspended.
+- These results establish that the saved charts could not be queried during this audit. They do not establish that the underlying Snowflake datasets are empty or that the original chart definitions are invalid.
+- No chart definitions, datasets, database connections, dashboard settings, or publication settings were modified.
+
+**Telemetry chart audit — 13 charts:**
+
+- `Container Temperature by Time`: `staging.stg_container_telemetry`; event-time line chart with average temperature by container.
+- `Container Humidity by Time`: `staging.stg_container_telemetry`; event-time line chart with average humidity by container.
+- `Container Vibration by Time`: `staging.stg_container_telemetry`; event-time line chart with average vibration by container.
+- `Active Containers (Last 24 Hours)`: `staging.stg_container_telemetry`; distinct container count with a last-24-hours event-time filter.
+- `Temperature NULL Readings`: `staging.stg_container_telemetry`; total null temperature count.
+- `Temperature NULL Readings Over Time`: `staging.stg_container_telemetry`; hourly null temperature count.
+- `Humidity NULL Readings Over Time`: `staging.stg_container_telemetry`; hourly null humidity count.
+- `Telemetry Records by Container`: `staging.stg_container_telemetry`; event record count by container.
+- `Temperature and Humidity NULL Counts by Container`: `staging.stg_container_telemetry`; temperature and humidity null counts by container.
+- `Observed Timestamp Gap Distribution`: `STAGING.vw_timestamp_gap_distribution`; interval count by gap category.
+- `Maximum Inter-Event Gap by Container`: `STAGING.vw_max_timestamp_gap_by_container`; maximum gap seconds by container.
+- `Long Timestamp Gaps by Container`: `STAGING.vw_long_timestamp_gaps_by_container`; long-gap count by container.
+- `Telemetry Sampling Consistency (%)`: `STAGING.vw_telemetry_sampling_consistency`; maximum sampling-consistency percentage.
+
+**Telemetry migration assessment:**
+
+- All 13 inspected charts were blocked by the same Snowflake connection failure.
+- The current PostgreSQL `marts.mart_container_latest` contains five latest-state rows, one per container. It does not provide the full event history, hourly observations, historical null counts, or event-to-event intervals needed to reproduce these charts.
+- The inspected staging evidence was a small synthetic batch, not a representative historical observation period. It is insufficient to validate historical gap distributions or sampling consistency.
+- Do not recreate historical charts using latest-state rows or treat the current five-row snapshot as equivalent telemetry history.
+- Equivalent migration requires an approved PostgreSQL telemetry-history source with adequate event-time coverage, followed by chart-level SQL, filter, and result validation.
+
+**Commodity chart audit — 8 charts:**
+
+- `Commodity Prices by Market`: `raw.raw_commodity_prices`; average price per kg by market, with commodity as a dimension.
+- `Cocoa Latest Price`: `STAGING.MART_COMMODITY_PRICE_DASHBOARD`; maximum latest price filtered to cocoa.
+- `Cocoa MoM Change`: `STAGING.MART_COMMODITY_PRICE_DASHBOARD`; maximum month-over-month percentage filtered to cocoa.
+- `Cocoa YoY Change`: `STAGING.MART_COMMODITY_PRICE_DASHBOARD`; maximum year-over-year percentage filtered to cocoa.
+- `Cocoa Historical Price Trend`: `staging.stg_commodity_price_monthly`; monthly maximum cocoa price.
+- `Commodity Year-over-Year Change (%)`: `STAGING.MART_COMMODITY_PRICE_DASHBOARD`; maximum YoY percentage by commodity.
+- `Commodity Month-over-Month Change (%)`: `STAGING.MART_COMMODITY_PRICE_DASHBOARD`; maximum MoM percentage by commodity.
+- `Commodity Price Overview Table`: `STAGING.MART_COMMODITY_PRICE_DASHBOARD`; raw-record table containing commodity, latest month and price, unit, previous-month and previous-year prices, and MoM/YoY percentages.
+
+**Commodity migration assessment:**
+
+- All eight inspected charts were blocked by the Snowflake connection failure.
+- The inspected PostgreSQL `marts.mart_product_price_status` contained only three matched price rows: banana (Europe and US) and orange. The six existing alert benchmark commodities (Thai rice, soybeans, palm oil, maize, Arabica coffee, and cocoa) were not represented.
+- This PostgreSQL dataset does not provide equivalent raw market coverage, cocoa history, or complete latest/previous-period comparison fields for the inspected charts.
+- Do not substitute the three matched PostgreSQL rows for the full commodity dashboard source or present partial coverage as a complete market comparison.
+- Equivalent migration requires approved PostgreSQL commodity price history and benchmark coverage, confirmed units and currency, deterministic latest-period selection, and chart-level validation.
+
+**Migration status and ownership:**
+
+- The audit confirms 21 saved charts remain dependent on unavailable Snowflake sources and could not be queried during inspection.
+- None of these 21 charts is confirmed as migrated or successfully revalidated against PostgreSQL by this audit.
+- Pipeline/data owners must confirm availability and approved migration of the required telemetry history and commodity price sources.
+- BI owner can validate PostgreSQL chart equivalents only after those sources and business definitions are available.
+- Any chart retirement, replacement, dashboard modification, or publication remains subject to team approval.
+
+Dashboard 10 remains Draft and unpublished. No Snowflake billing, warehouse, database, dataset, chart, alert, production data, or dashboard publication settings were changed during this audit.
+
 ## 7. Dashboard 10 Publication Gate
 
 Dashboard 10, `AtmoSync Container Monitoring Dashboard`, remains Draft and unpublished.
