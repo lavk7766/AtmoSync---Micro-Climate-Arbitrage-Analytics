@@ -168,6 +168,49 @@ The PostgreSQL marts currently inspected do not provide the full historical tele
 
 This UI verification does not establish upstream pipeline continuity or complete historical chart migration. No production data, permissions, refresh jobs, or publication settings were changed as part of this dashboard verification.
 
+### 6.3 PostgreSQL Spoilage-Risk and Telemetry Validation — 8 December 2026
+
+**Status: Read-only SQL and Superset UI checks completed; telemetry continuity and operational spoilage prediction remain unverified.**
+
+**Telemetry batch and latest-mart validation:**
+
+- `staging.stg_container_telemetry` contained 25 records across five containers.
+- All records belonged to source type `synthetic_simulated` and Kafka topic `atmosync_live_demo_20261206`.
+- The inspected staging data contained only this one batch. Its first and last ingestion timestamps were identical: `2026-12-06 14:50:54.195453+00`.
+- Kafka partition 0 contained 25 distinct offsets (0–24), with no duplicate offsets in this batch.
+- All 25 staging records had unique, non-null event IDs and non-null temperature, humidity, vibration, event timestamp, and ingestion timestamp fields.
+- Each container had five readings. Per-container event-time observation windows were only 0.585–1.136 seconds.
+- `marts.mart_container_latest` contained five rows, one per container. All five latest records matched staging by event ID, event timestamp, and Kafka offset (20–24).
+- All five latest records came from the same synthetic batch. No additional telemetry batch was found in the inspected PostgreSQL staging data.
+
+**Spoilage-risk and product-reference validation:**
+
+- `marts.mart_spoilage_risk` contained five rows for five distinct containers, with no duplicate or null container IDs and no null risk or data-quality statuses.
+- All five rows had `data_quality_status = 'OBSERVED'`, `risk_level = 'NORMAL'`, and `is_assumption_based = true`.
+- Each container had five readings. Cumulative aging was approximately 0.00016–0.00032 hours, and remaining shelf life was approximately 99.9998–100%.
+- All five product names (apple, banana, orange, tomato, and strawberry) matched their corresponding rows in `staging.stg_product_spoilage_reference`.
+- Each `initial_shelf_life_hours` value matched the minimum shelf-life value in its product reference range.
+- Latest temperature and humidity readings for all five containers were within the corresponding reference ranges.
+- These checks establish reference matching and consistency of the current snapshot. They do not establish the accuracy of long-term spoilage predictions, continuous in-transit exposure, or product safety.
+- The very short observation windows explain why calculated aging is negligible. The current `NORMAL` labels should not be presented as independently validated operational risk assessments.
+
+**Superset inspection and publication status:**
+
+- The `marts.mart_spoilage_risk` dataset exposes 16 columns, including `risk_level`, `remaining_shelf_life_pct`, `reading_count`, `cumulative_aged_hours`, `unknown_exposure_hours`, and `is_assumption_based`.
+- A raw-record chart preview displayed all five container records and confirmed that all were assumption-based, with five readings each.
+- The BI account denied access to `information_schema.columns`; the dataset column list was inspected through the Superset UI instead.
+- Dashboard 10, `AtmoSync Container Monitoring Dashboard`, was confirmed to remain Draft and unpublished.
+
+**Outstanding validation and ownership:**
+
+- Pipeline/data owner to confirm expected ingestion schedule, source availability, and last successful upstream refresh.
+- Pipeline/data owner to provide evidence of additional telemetry batches and an appropriately representative observation period.
+- Model owner to review spoilage calculation logic, exposure assumptions, risk thresholds, and the interpretation of `NORMAL`.
+- BI owner to complete remaining dashboard and alert query/threshold/notification verification.
+- Team to review limitations and provide explicit approval before publication.
+
+These checks were read-only. No production data, dbt models, permissions, refresh jobs, alert settings, shared dataset definitions, or dashboard publication settings were changed.
+
 ## 7. Dashboard 10 Publication Gate
 
 Dashboard 10, `AtmoSync Container Monitoring Dashboard`, remains Draft and unpublished.
