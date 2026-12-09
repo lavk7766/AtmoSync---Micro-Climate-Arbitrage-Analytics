@@ -10,7 +10,8 @@
             ('intermediate', 'int_commodity_price_latest'),
             ('marts', 'mart_container_latest'),
             ('marts', 'mart_product_price_status'),
-            ('marts', 'mart_spoilage_risk')
+            ('marts', 'mart_spoilage_risk'),
+            ('marts', 'mart_commodity_price_dashboard')
         ] %}
 
         {% if execute %}
