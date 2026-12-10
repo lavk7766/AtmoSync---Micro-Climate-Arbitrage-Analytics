@@ -1,0 +1,185 @@
+test_cleanup_failure_stops_loop (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_cleanup_failure_stops_loop) ... 2026-12-10 18:52:15,817 | INFO | AtmoSync telemetry refresh started
+
+2026-12-10 18:52:15,823 | INFO | Process ID: 21620
+
+2026-12-10 18:52:15,823 | INFO | Refresh interval: 60 seconds
+
+2026-12-10 18:52:15,823 | INFO | Models: mart_container_latest, mart_spoilage_risk
+
+2026-12-10 18:52:15,823 | INFO | Starting cycle 1
+
+2026-12-10 18:52:15,824 | CRITICAL | Cleanup unconfirmed
+
+2026-12-10 18:52:15,824 | INFO | Attempted cycles: 1
+
+2026-12-10 18:52:15,825 | INFO | Successful refreshes: 0
+
+2026-12-10 18:52:15,825 | INFO | Failed refreshes: 1
+
+2026-12-10 18:52:15,825 | INFO | Interrupted refreshes: 0
+
+2026-12-10 18:52:15,825 | INFO | Refresh lock released
+
+2026-12-10 18:52:15,825 | INFO | AtmoSync telemetry refresh stopped
+
+ok
+
+test_correct_model_selection (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_correct_model_selection) ... 2026-12-10 18:52:15,827 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:52:15,827 | INFO | Refresh successful in 0.00 seconds
+
+ok
+
+test_duplicate_instance_blocked (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_duplicate_instance_blocked) ... 2026-12-10 18:52:15,831 | ERROR | Unable to acquire refresh lock. Another instance may be running.
+
+ok
+
+test_failed_refresh (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_failed_refresh) ... 2026-12-10 18:52:15,832 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:52:15,832 | ERROR | Refresh failed with exit code 1
+
+ok
+
+test_failure_then_recovery (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_failure_then_recovery) ... 2026-12-10 18:52:15,838 | INFO | AtmoSync telemetry refresh started
+
+2026-12-10 18:52:15,838 | INFO | Process ID: 21620
+
+2026-12-10 18:52:15,838 | INFO | Refresh interval: 60 seconds
+
+2026-12-10 18:52:15,838 | INFO | Models: mart_container_latest, mart_spoilage_risk
+
+2026-12-10 18:52:15,838 | INFO | Starting cycle 1
+
+2026-12-10 18:52:15,839 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:52:15,839 | INFO | Starting cycle 2
+
+2026-12-10 18:52:15,839 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:52:15,840 | INFO | Starting cycle 3
+
+2026-12-10 18:52:15,841 | INFO | Attempted cycles: 3
+
+2026-12-10 18:52:15,841 | INFO | Successful refreshes: 2
+
+2026-12-10 18:52:15,841 | INFO | Failed refreshes: 1
+
+2026-12-10 18:52:15,841 | INFO | Interrupted refreshes: 0
+
+2026-12-10 18:52:15,841 | INFO | Refresh lock released
+
+2026-12-10 18:52:15,841 | INFO | AtmoSync telemetry refresh stopped
+
+ok
+
+test_invalid_cycle_count (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_invalid_cycle_count) ... usage: refresh_telemetry_marts.py [-h] [--interval INTERVAL] [--cycles CYCLES]
+
+refresh_telemetry_marts.py: error: Cycles cannot be negative
+
+ok
+
+test_invalid_interval (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_invalid_interval) ... usage: refresh_telemetry_marts.py [-h] [--interval INTERVAL] [--cycles CYCLES]
+
+refresh_telemetry_marts.py: error: Interval must be at least 30 seconds
+
+ok
+
+test_keyboard_interrupt (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_keyboard_interrupt) ... 2026-12-10 18:52:15,849 | INFO | AtmoSync telemetry refresh started
+
+2026-12-10 18:52:15,850 | INFO | Process ID: 21620
+
+2026-12-10 18:52:15,850 | INFO | Refresh interval: 60 seconds
+
+2026-12-10 18:52:15,850 | INFO | Models: mart_container_latest, mart_spoilage_risk
+
+2026-12-10 18:52:15,850 | INFO | Starting cycle 1
+
+2026-12-10 18:52:15,850 | INFO | Refresh stopped by user
+
+2026-12-10 18:52:15,852 | INFO | Attempted cycles: 1
+
+2026-12-10 18:52:15,852 | INFO | Successful refreshes: 0
+
+2026-12-10 18:52:15,852 | INFO | Failed refreshes: 0
+
+2026-12-10 18:52:15,852 | INFO | Interrupted refreshes: 1
+
+2026-12-10 18:52:15,852 | INFO | Refresh lock released
+
+2026-12-10 18:52:15,852 | INFO | AtmoSync telemetry refresh stopped
+
+ok
+
+test_lock_acquire_and_release (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_lock_acquire_and_release) ... ok
+
+test_process_start_failure (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_process_start_failure) ... 2026-12-10 18:52:15,864 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:52:15,865 | ERROR | Unable to start dbt runner: Process start failed
+
+ok
+
+test_process_tree_termination (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_process_tree_termination) ... 2026-12-10 18:52:15,866 | WARNING | Terminating process tree for PID 12345
+
+2026-12-10 18:52:15,867 | INFO | Process tree termination completed
+
+ok
+
+test_refresh_timeout (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_refresh_timeout) ... 2026-12-10 18:52:15,873 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:52:15,874 | ERROR | Refresh exceeded the 300-second timeout
+
+ok
+
+test_successful_refresh (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_successful_refresh) ... 2026-12-10 18:52:15,876 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:52:15,877 | INFO | Refresh successful in 0.00 seconds
+
+ok
+
+test_three_successful_cycles (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_three_successful_cycles) ... 2026-12-10 18:52:15,881 | INFO | AtmoSync telemetry refresh started
+
+2026-12-10 18:52:15,881 | INFO | Process ID: 21620
+
+2026-12-10 18:52:15,881 | INFO | Refresh interval: 60 seconds
+
+2026-12-10 18:52:15,882 | INFO | Models: mart_container_latest, mart_spoilage_risk
+
+2026-12-10 18:52:15,882 | INFO | Starting cycle 1
+
+2026-12-10 18:52:15,882 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:52:15,883 | INFO | Starting cycle 2
+
+2026-12-10 18:52:15,883 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:52:15,883 | INFO | Starting cycle 3
+
+2026-12-10 18:52:15,884 | INFO | Attempted cycles: 3
+
+2026-12-10 18:52:15,884 | INFO | Successful refreshes: 3
+
+2026-12-10 18:52:15,884 | INFO | Failed refreshes: 0
+
+2026-12-10 18:52:15,884 | INFO | Interrupted refreshes: 0
+
+2026-12-10 18:52:15,887 | INFO | Refresh lock released
+
+2026-12-10 18:52:15,888 | INFO | AtmoSync telemetry refresh stopped
+
+ok
+
+test_timeout_cleanup_failure (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_timeout_cleanup_failure) ... 2026-12-10 18:52:15,889 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:52:15,890 | ERROR | Refresh exceeded the 300-second timeout
+
+ok
+
+
+
+----------------------------------------------------------------------
+
+Ran 15 tests in 0.078s
+
+
+
+OK

@@ -1,0 +1,159 @@
+python : test_correct_model_selection
+
+(ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_correct_model_selection) ... 2026-12-10
+
+18:09:25,493 | INFO | Starting telemetry mart refresh
+
+At line:1 char:1
+
++ python -m unittest ingestion.test_refresh_telemetry_marts -v 2>&1 | T ...
+
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+    + CategoryInfo          : NotSpecified: (test_correct_mo...ry mart refresh:String) [], RemoteException
+
+    + FullyQualifiedErrorId : NativeCommandError
+
+
+
+2026-12-10 18:09:25,494 | INFO | Refresh successful in 0.00 seconds
+
+ok
+
+test_failed_refresh (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_failed_refresh) ... 2026-12-10
+
+18:09:25,496 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:09:25,496 | ERROR | Refresh failed with exit code 1
+
+ok
+
+test_failure_then_recovery (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_failure_then_recovery)
+
+... 2026-12-10 18:09:25,499 | INFO | AtmoSync telemetry refresh started
+
+2026-12-10 18:09:25,499 | INFO | Refresh interval: 60 seconds
+
+2026-12-10 18:09:25,500 | INFO | Models: mart_container_latest, mart_spoilage_risk
+
+2026-12-10 18:09:25,500 | INFO | Starting cycle 1
+
+2026-12-10 18:09:25,500 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:09:25,501 | INFO | Starting cycle 2
+
+2026-12-10 18:09:25,501 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:09:25,501 | INFO | Starting cycle 3
+
+2026-12-10 18:09:25,501 | INFO | Total cycles: 3
+
+2026-12-10 18:09:25,502 | INFO | Successful refreshes: 2
+
+2026-12-10 18:09:25,502 | INFO | Failed refreshes: 1
+
+2026-12-10 18:09:25,502 | INFO | AtmoSync telemetry refresh stopped
+
+ok
+
+test_invalid_cycle_count (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_invalid_cycle_count) ...
+
+usage: refresh_telemetry_marts.py [-h] [--interval INTERVAL] [--cycles CYCLES]
+
+refresh_telemetry_marts.py: error: Cycles cannot be negative
+
+ok
+
+test_invalid_interval (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_invalid_interval) ... usage:
+
+refresh_telemetry_marts.py [-h] [--interval INTERVAL] [--cycles CYCLES]
+
+refresh_telemetry_marts.py: error: Interval must be at least 30 seconds
+
+ok
+
+test_keyboard_interrupt (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_keyboard_interrupt) ...
+
+2026-12-10 18:09:25,507 | INFO | AtmoSync telemetry refresh started
+
+2026-12-10 18:09:25,507 | INFO | Refresh interval: 60 seconds
+
+2026-12-10 18:09:25,507 | INFO | Models: mart_container_latest, mart_spoilage_risk
+
+2026-12-10 18:09:25,507 | INFO | Starting cycle 1
+
+2026-12-10 18:09:25,508 | INFO | Refresh stopped by user
+
+2026-12-10 18:09:25,508 | INFO | Total cycles: 1
+
+2026-12-10 18:09:25,508 | INFO | Successful refreshes: 0
+
+2026-12-10 18:09:25,508 | INFO | Failed refreshes: 0
+
+2026-12-10 18:09:25,508 | INFO | AtmoSync telemetry refresh stopped
+
+ok
+
+test_process_start_failure (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_process_start_failure)
+
+... 2026-12-10 18:09:25,509 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:09:25,509 | ERROR | Unable to start dbt runner: Process start failed
+
+ok
+
+test_refresh_timeout (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_refresh_timeout) ...
+
+2026-12-10 18:09:25,510 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:09:25,510 | ERROR | Refresh exceeded the 300-second timeout
+
+ok
+
+test_successful_refresh (ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_successful_refresh) ...
+
+2026-12-10 18:09:25,511 | INFO | Starting telemetry mart refresh
+
+2026-12-10 18:09:25,512 | INFO | Refresh successful in 0.00 seconds
+
+ok
+
+test_three_successful_cycles
+
+(ingestion.test_refresh_telemetry_marts.TestTelemetryMartRefresh.test_three_successful_cycles) ... 2026-12-10
+
+18:09:25,516 | INFO | AtmoSync telemetry refresh started
+
+2026-12-10 18:09:25,516 | INFO | Refresh interval: 60 seconds
+
+2026-12-10 18:09:25,516 | INFO | Models: mart_container_latest, mart_spoilage_risk
+
+2026-12-10 18:09:25,517 | INFO | Starting cycle 1
+
+2026-12-10 18:09:25,517 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:09:25,517 | INFO | Starting cycle 2
+
+2026-12-10 18:09:25,517 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:09:25,518 | INFO | Starting cycle 3
+
+2026-12-10 18:09:25,518 | INFO | Total cycles: 3
+
+2026-12-10 18:09:25,518 | INFO | Successful refreshes: 3
+
+2026-12-10 18:09:25,518 | INFO | Failed refreshes: 0
+
+2026-12-10 18:09:25,518 | INFO | AtmoSync telemetry refresh stopped
+
+ok
+
+
+
+----------------------------------------------------------------------
+
+Ran 10 tests in 0.027s
+
+
+
+OK

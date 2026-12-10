@@ -1,0 +1,155 @@
+2026-12-10 18:52:53,027 | INFO | AtmoSync telemetry refresh started
+
+2026-12-10 18:52:53,027 | INFO | Process ID: 2836
+
+2026-12-10 18:52:53,027 | INFO | Refresh interval: 60 seconds
+
+2026-12-10 18:52:53,027 | INFO | Models: mart_container_latest, mart_spoilage_risk
+
+2026-12-10 18:52:53,028 | INFO | Starting cycle 1
+
+2026-12-10 18:52:53,028 | INFO | Starting telemetry mart refresh
+
+13:23:03  Running with dbt=1.12.6
+
+13:23:03  Registered adapter: postgres=1.11.0
+
+13:23:06  Found 13 models, 65 data tests, 1 seed, 1 operation, 7 sources, 479 macros
+
+13:23:06
+
+13:23:06  Concurrency: 2 threads (target='postgres')
+
+13:23:06
+
+13:23:11  2 of 2 START sql table model marts.mart_spoilage_risk .......................... [RUN]
+
+13:23:11  1 of 2 START sql table model marts.mart_container_latest ....................... [RUN]
+
+13:23:13  1 of 2 OK created sql table model marts.mart_container_latest .................. [SELECT 5 in 2.13s]
+
+13:23:13  2 of 2 OK created sql table model marts.mart_spoilage_risk ..................... [SELECT 5 in 2.14s]
+
+13:23:13
+
+13:23:15  1 of 1 START hook: atmosync.on-run-end.0 ....................................... [RUN]
+
+13:23:15  1 of 1 OK hook: atmosync.on-run-end.0 .......................................... [OK in 1.47s]
+
+13:23:15
+
+13:23:15  Finished running 1 project hook, 2 table models in 0 hours 0 minutes and 9.49 seconds (9.49s).
+
+13:23:15
+
+13:23:15  Completed successfully
+
+13:23:15
+
+13:23:15  Done. PASS=3 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=3
+
+2026-12-10 18:53:18,647 | INFO | Refresh successful in 25.62 seconds
+
+2026-12-10 18:53:18,648 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:54:18,652 | INFO | Starting cycle 2
+
+2026-12-10 18:54:18,657 | INFO | Starting telemetry mart refresh
+
+13:24:25  Running with dbt=1.12.6
+
+13:24:25  Registered adapter: postgres=1.11.0
+
+13:24:27  Found 13 models, 65 data tests, 1 seed, 1 operation, 7 sources, 479 macros
+
+13:24:27
+
+13:24:27  Concurrency: 2 threads (target='postgres')
+
+13:24:27
+
+13:24:32  1 of 2 START sql table model marts.mart_container_latest ....................... [RUN]
+
+13:24:32  2 of 2 START sql table model marts.mart_spoilage_risk .......................... [RUN]
+
+13:24:34  2 of 2 OK created sql table model marts.mart_spoilage_risk ..................... [SELECT 5 in 1.61s]
+
+13:24:34  1 of 2 OK created sql table model marts.mart_container_latest .................. [SELECT 5 in 1.62s]
+
+13:24:34
+
+13:24:36  1 of 1 START hook: atmosync.on-run-end.0 ....................................... [RUN]
+
+13:24:36  1 of 1 OK hook: atmosync.on-run-end.0 .......................................... [OK in 1.18s]
+
+13:24:36
+
+13:24:36  Finished running 1 project hook, 2 table models in 0 hours 0 minutes and 9.19 seconds (9.19s).
+
+13:24:36
+
+13:24:36  Completed successfully
+
+13:24:36
+
+13:24:36  Done. PASS=3 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=3
+
+2026-12-10 18:54:40,720 | INFO | Refresh successful in 22.06 seconds
+
+2026-12-10 18:54:40,720 | INFO | Waiting 60 seconds before next refresh
+
+2026-12-10 18:55:40,722 | INFO | Starting cycle 3
+
+2026-12-10 18:55:40,723 | INFO | Starting telemetry mart refresh
+
+13:25:45  Running with dbt=1.12.6
+
+13:25:45  Registered adapter: postgres=1.11.0
+
+13:25:47  Found 13 models, 65 data tests, 1 seed, 1 operation, 7 sources, 479 macros
+
+13:25:47
+
+13:25:47  Concurrency: 2 threads (target='postgres')
+
+13:25:47
+
+13:25:51  1 of 2 START sql table model marts.mart_container_latest ....................... [RUN]
+
+13:25:51  2 of 2 START sql table model marts.mart_spoilage_risk .......................... [RUN]
+
+13:25:53  1 of 2 OK created sql table model marts.mart_container_latest .................. [SELECT 5 in 1.89s]
+
+13:25:53  2 of 2 OK created sql table model marts.mart_spoilage_risk ..................... [SELECT 5 in 1.89s]
+
+13:25:53
+
+13:25:55  1 of 1 START hook: atmosync.on-run-end.0 ....................................... [RUN]
+
+13:25:55  1 of 1 OK hook: atmosync.on-run-end.0 .......................................... [OK in 1.16s]
+
+13:25:55
+
+13:25:55  Finished running 1 project hook, 2 table models in 0 hours 0 minutes and 7.61 seconds (7.61s).
+
+13:25:55
+
+13:25:55  Completed successfully
+
+13:25:55
+
+13:25:55  Done. PASS=3 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=3
+
+2026-12-10 18:56:00,625 | INFO | Refresh successful in 19.90 seconds
+
+2026-12-10 18:56:00,626 | INFO | Attempted cycles: 3
+
+2026-12-10 18:56:00,626 | INFO | Successful refreshes: 3
+
+2026-12-10 18:56:00,627 | INFO | Failed refreshes: 0
+
+2026-12-10 18:56:00,627 | INFO | Interrupted refreshes: 0
+
+2026-12-10 18:56:00,627 | INFO | Refresh lock released
+
+2026-12-10 18:56:00,628 | INFO | AtmoSync telemetry refresh stopped
