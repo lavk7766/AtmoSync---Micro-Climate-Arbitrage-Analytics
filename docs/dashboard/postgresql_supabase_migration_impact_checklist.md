@@ -319,6 +319,43 @@ No alert configuration, database data, production settings, refresh jobs, or das
 
 Dashboard 10 remains Draft and unpublished. No Snowflake billing, warehouse, database, dataset, chart, alert, production data, or dashboard publication settings were changed during this audit.
 
+## 6.6 PostgreSQL Commodity Chart Replacements — 10 December 2026
+
+**Source and validation scope:**
+
+- Created and queried new PostgreSQL-backed chart replacements using `marts.mart_commodity_price_dashboard` in the `AtmoSync PostgreSQL` database.
+- Kept the original Snowflake chart definitions intact; the replacements were saved as separate charts.
+- The source contains 71 commodity series. Latest-row comparisons use the `is_latest = TRUE` filter.
+- The seven approved commodity chart replacements were created and saved:
+
+  1. `Cocoa Latest Price – PostgreSQL`
+  2. `Cocoa MoM Change – PostgreSQL`
+  3. `Cocoa YoY Change – PostgreSQL`
+  4. `Cocoa Historical Price Trend – PostgreSQL`
+  5. `Commodity Year-over-Year Change (%) – PostgreSQL`
+  6. `Commodity Month-over-Month Change (%) – PostgreSQL`
+  7. `Commodity Price Overview Table – PostgreSQL`
+
+**Validation evidence:**
+
+- Cocoa latest-price KPI returned 5.75 $/kg.
+- Cocoa MoM and YoY KPIs returned -2.87% and -3.36%, respectively.
+- Cocoa historical trend returned 802 monthly records from January 1960 through October 2026, with no missing monthly dates or null price values in the inspected result.
+- Commodity YoY and MoM comparisons each returned 71 commodity records. Their results included both positive and negative changes.
+- The overview table was corrected to filter `is_latest = TRUE`; the refreshed output showed one latest-row record per displayed commodity, with price month, current and prior-period prices, unit, and percentage changes.
+- The overview table sample confirmed October 2026 values for aluminum and cocoa, consistent with the corresponding comparison charts.
+- Barley is an important freshness exception: its latest available row was August 2020. The `is_latest` flag selects the latest available record for a commodity; it does not guarantee that every commodity has current-period data.
+
+**Remaining commodity limitation:**
+
+- `Commodity Prices by Market` remains blocked. The inspected PostgreSQL mart does not provide the market-level coverage required to reproduce the original chart.
+- Do not represent the seven replacements as a complete migration of all eight commodity charts.
+
+**Dashboard and change boundary:**
+
+- The seven new charts were saved as separate PostgreSQL charts. They have not been approved for dashboard cutover or publication.
+- Dashboard 10 remains Draft and unpublished. No original Snowflake chart definitions were overwritten, and no production data, ingestion jobs, alert settings, or publication settings were changed.
+
 ## 7. Dashboard 10 Publication Gate
 
 Dashboard 10, `AtmoSync Container Monitoring Dashboard`, remains Draft and unpublished.
