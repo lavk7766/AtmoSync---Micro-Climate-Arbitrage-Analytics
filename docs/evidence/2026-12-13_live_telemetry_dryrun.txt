@@ -1,0 +1,80 @@
+﻿python : 2026-12-13 21:47:53,725 INFO IO loop starting (client_id=kafka-python-3.0.12)
+At line:1 char:1
++ python ingestion/kafka_to_postgresql.py --bootstrap-servers localhost ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-12-13 21:4...-python-3.0.12):String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-12-13 21:47:53,726 INFO Attempting bootstrap to bootstrap-0 at localhost:9092 (rack None)
+2026-12-13 21:47:53,726 INFO Initializing connection for node_id bootstrap-0 at localhost:9092 (rack=None)
+2026-12-13 21:47:53,742 INFO <KafkaTCPTransport [::1:9092<-63748]>: connected to <socket.socket fd=1176, family=23, 
+type=1, proto=0, laddr=('::1', 63748, 0, 0), raddr=('::1', 9092, 0, 0)>
+2026-12-13 21:47:53,756 INFO <KafkaConnection node_id=bootstrap-0 host=[::1:9092<-63748] broker_version=unknown 
+(initializing)>: Broker version identified as 3.8
+2026-12-13 21:47:53,756 INFO <KafkaConnection node_id=bootstrap-0 host=[::1:9092<-63748] broker_version=(3, 8) 
+(connected)>: Connected
+2026-12-13 21:47:53,770 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-13 21:47:53,771 INFO Bootstrap complete: ClusterMetadata(brokers: 1, topics: 0, coordinators: 0)
+2026-12-13 21:47:53,771 INFO Closing bootstrap connection bootstrap-0
+2026-12-13 21:47:53,771 INFO <KafkaTCPTransport [::1:9092<-63748]>: Closing transport
+2026-12-13 21:47:53,771 INFO <KafkaConnection node_id=bootstrap-0 broker_version=(3, 8) (disconnected)>: Connection closed
+2026-12-13 21:47:53,772 INFO Starting metadata refresh loop
+2026-12-13 21:47:53,773 INFO Updating subscribed topics to: ('atmosync_live_demo_20261213',)
+2026-12-13 21:47:53,774 INFO Kafka topic: atmosync_live_demo_20261213
+2026-12-13 21:47:53,774 INFO Consumer group: atmosync-evidence-20261213
+2026-12-13 21:47:53,775 INFO Dry run: True
+2026-12-13 21:47:53,775 INFO Initializing connection for node_id 1 at localhost:9092 (rack=None)
+2026-12-13 21:47:53,778 INFO <KafkaTCPTransport [::1:9092<-63749]>: connected to <socket.socket fd=1092, family=23, 
+type=1, proto=0, laddr=('::1', 63749, 0, 0), raddr=('::1', 9092, 0, 0)>
+2026-12-13 21:47:53,787 INFO <KafkaConnection node_id=1 host=[::1:9092<-63749] broker_version=(3, 8) (connected)>: 
+Connected
+2026-12-13 21:47:53,794 INFO Coordinator for GROUP/atmosync-evidence-20261213 is 
+MetadataResponseBroker(node_id='coordinator-1', host='localhost', port=9092, rack=None)
+2026-12-13 21:47:53,794 INFO Discovered coordinator coordinator-1 for group atmosync-evidence-20261213
+2026-12-13 21:47:53,794 INFO Initializing connection for node_id coordinator-1 at localhost:9092 (rack=None)
+2026-12-13 21:47:53,796 INFO <KafkaTCPTransport [::1:9092<-63750]>: connected to <socket.socket fd=1180, family=23, 
+type=1, proto=0, laddr=('::1', 63750, 0, 0), raddr=('::1', 9092, 0, 0)>
+2026-12-13 21:47:53,797 INFO Revoking previously assigned partitions set() for group atmosync-evidence-20261213
+2026-12-13 21:47:53,798 INFO (Re-)joining group atmosync-evidence-20261213
+2026-12-13 21:47:53,807 INFO <KafkaConnection node_id=coordinator-1 host=[::1:9092<-63750] broker_version=(3, 8) 
+(connected)>: Connected
+2026-12-13 21:47:53,814 INFO Received member id kafka-python-3.0.12-ed53af46-0dd4-4aed-a443-9c2d3e1cd3f6 for group 
+atmosync-evidence-20261213; will retry join-group
+2026-12-13 21:47:53,815 INFO (Re-)joining group atmosync-evidence-20261213
+2026-12-13 21:47:53,824 INFO Successfully joined group atmosync-evidence-20261213 <Generation 1 (member_id: 
+kafka-python-3.0.12-ed53af46-0dd4-4aed-a443-9c2d3e1cd3f6, protocol: range)>
+2026-12-13 21:47:53,824 INFO Elected group leader -- performing partition assignments using range
+2026-12-13 21:47:53,824 WARNING No partition metadata for topic atmosync_live_demo_20261213
+2026-12-13 21:47:53,840 INFO Updated partition assignment: []
+2026-12-13 21:47:53,841 INFO Setting newly assigned partitions set() for group atmosync-evidence-20261213
+2026-12-13 21:47:53,874 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 1, coordinators: 1)
+2026-12-13 21:47:53,943 INFO Revoking previously assigned partitions set() for group atmosync-evidence-20261213
+2026-12-13 21:47:53,943 INFO (Re-)joining group atmosync-evidence-20261213
+2026-12-13 21:47:53,957 INFO Successfully joined group atmosync-evidence-20261213 <Generation 2 (member_id: 
+kafka-python-3.0.12-ed53af46-0dd4-4aed-a443-9c2d3e1cd3f6, protocol: range)>
+2026-12-13 21:47:53,957 INFO Elected group leader -- performing partition assignments using range
+2026-12-13 21:47:53,969 INFO Updated partition assignment: [TopicPartition(topic='atmosync_live_demo_20261213', 
+partition=0)]
+2026-12-13 21:47:53,969 INFO Setting newly assigned partitions {TopicPartition(topic='atmosync_live_demo_20261213', 
+partition=0)} for group atmosync-evidence-20261213
+2026-12-13 21:47:53,996 INFO Updated metadata: ClusterMetadata(brokers: 1, topics: 1, coordinators: 1)
+2026-12-13 21:47:54,009 INFO Resetting offset for partition TopicPartition(topic='atmosync_live_demo_20261213', 
+partition=0) to offset 0.
+2026-12-13 21:47:54,035 INFO Batch results: {'received': 15, 'valid': 15, 'rejected': 0, 'inserted': 0, 
+'not_newly_inserted': 0}
+2026-12-13 21:47:54,036 INFO Revoking previously assigned partitions {TopicPartition(topic='atmosync_live_demo_20261213', 
+partition=0)} for group atmosync-evidence-20261213 on close
+2026-12-13 21:47:54,036 INFO Updated partition assignment: []
+2026-12-13 21:47:54,036 INFO Leaving consumer group atmosync-evidence-20261213 (member 
+kafka-python-3.0.12-ed53af46-0dd4-4aed-a443-9c2d3e1cd3f6).
+2026-12-13 21:47:54,052 INFO LeaveGroup request for group atmosync-evidence-20261213 returned successfully
+2026-12-13 21:47:54,053 INFO <KafkaTCPTransport [::1:9092<-63749]>: Closing transport
+2026-12-13 21:47:54,053 INFO <KafkaConnection node_id=1 broker_version=(3, 8) (disconnected)>: Connection closed
+2026-12-13 21:47:54,054 INFO <KafkaTCPTransport [::1:9092<-63750]>: Closing transport
+2026-12-13 21:47:54,055 INFO <KafkaConnection node_id=coordinator-1 broker_version=(3, 8) (disconnected)>: Connection 
+closed
+2026-12-13 21:47:54,056 INFO Stopping metadata refresh loop
+2026-12-13 21:47:54,057 INFO IO loop exited cleanly (client_id=kafka-python-3.0.12, stop=True)
+2026-12-13 21:47:54,057 INFO Kafka consumer closed
+2026-12-13 21:47:54,058 INFO Final totals: {'received': 15, 'valid': 15, 'rejected': 0, 'inserted': 0, 
+'not_newly_inserted': 0}

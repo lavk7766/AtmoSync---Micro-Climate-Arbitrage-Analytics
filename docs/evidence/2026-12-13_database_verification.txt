@@ -1,0 +1,10 @@
+﻿python : 2026-12-13 21:48:11,813 INFO Connected as: atmosync_loader_svc
+At line:1 char:1
++ python ingestion/kafka_to_postgresql.py --check 2>&1 | Tee-Object -Fi ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (2026-12-13 21:4...sync_loader_svc:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+2026-12-13 21:48:11,814 INFO Database: postgres
+2026-12-13 21:48:11,985 INFO Existing telemetry records: 25
+2026-12-13 21:48:11,986 INFO Connection closed
