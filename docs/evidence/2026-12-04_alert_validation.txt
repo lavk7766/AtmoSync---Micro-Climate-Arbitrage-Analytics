@@ -1,0 +1,76 @@
+DuckDB version: 2.0.1
+
+--- RAW ALERT RECORDS ---
+┌────────────────┬────────────┬──────────────┬───────────────┬───┬───────────┬────────────────┬───────────────────────┐
+│ alert_event_id │ episode_id │ container_id │   parameter   │ … │  status   │ observed_value │ notification_required │
+│    varchar     │  varchar   │   varchar    │    varchar    │ … │  varchar  │     double     │        boolean        │
+├────────────────┼────────────┼──────────────┼───────────────┼───┼───────────┼────────────────┼───────────────────────┤
+│ E001           │ A001       │ CONT001      │ temperature_c │ … │ NEW       │            8.0 │ true                  │
+│ E002           │ A001       │ CONT001      │ temperature_c │ … │ ONGOING   │            9.0 │ false                 │
+│ E003           │ A001       │ CONT001      │ temperature_c │ … │ RECOVERED │            3.0 │ true                  │
+│ E004           │ A002       │ CONT002      │ temperature_c │ … │ NEW       │           12.0 │ true                  │
+│ E005           │ A002       │ CONT002      │ temperature_c │ … │ ONGOING   │           13.0 │ false                 │
+│ E005           │ A002       │ CONT002      │ temperature_c │ … │ ONGOING   │           13.0 │ false                 │
+│ E006           │ A003       │ CONT003      │ humidity_pct  │ … │ NEW       │           98.0 │ true                  │
+│ E007           │ A003       │ CONT003      │ humidity_pct  │ … │ RECOVERED │           90.0 │ true                  │
+└────────────────┴────────────┴──────────────┴───────────────┴───┴───────────┴────────────────┴───────────────────────┘
+  8 rows                                                                                          8 columns (7 shown)
+
+
+--- RECORD COUNTS ---
+┌───────────────┬───────────────┬──────────────────┬───────────────────┐
+│ total_records │ unique_events │ total_containers │ duplicate_records │
+│     int64     │     int64     │      int64       │       int64       │
+├───────────────┼───────────────┼──────────────────┼───────────────────┤
+│             8 │             7 │                3 │                 1 │
+└───────────────┴───────────────┴──────────────────┴───────────────────┘
+
+
+--- DEDUPLICATED ALERT EVENTS ---
+┌────────────────┬────────────┬──────────────┬───────────────┬───┬───────────┬────────────────┬───────────────────────┐
+│ alert_event_id │ episode_id │ container_id │   parameter   │ … │  status   │ observed_value │ notification_required │
+│    varchar     │  varchar   │   varchar    │    varchar    │ … │  varchar  │     double     │        boolean        │
+├────────────────┼────────────┼──────────────┼───────────────┼───┼───────────┼────────────────┼───────────────────────┤
+│ E001           │ A001       │ CONT001      │ temperature_c │ … │ NEW       │            8.0 │ true                  │
+│ E002           │ A001       │ CONT001      │ temperature_c │ … │ ONGOING   │            9.0 │ false                 │
+│ E003           │ A001       │ CONT001      │ temperature_c │ … │ RECOVERED │            3.0 │ true                  │
+│ E004           │ A002       │ CONT002      │ temperature_c │ … │ NEW       │           12.0 │ true                  │
+│ E005           │ A002       │ CONT002      │ temperature_c │ … │ ONGOING   │           13.0 │ false                 │
+│ E006           │ A003       │ CONT003      │ humidity_pct  │ … │ NEW       │           98.0 │ true                  │
+│ E007           │ A003       │ CONT003      │ humidity_pct  │ … │ RECOVERED │           90.0 │ true                  │
+└────────────────┴────────────┴──────────────┴───────────────┴───┴───────────┴────────────────┴───────────────────────┘
+  7 rows                                                                                          8 columns (7 shown)
+
+
+--- ALERT EPISODE HISTORY ---
+┌──────────────┬───────────────┬────────────────┬─────────────┬────────────────────┬───────────────────────────┐
+│ container_id │   parameter   │ episode_status │ event_count │ notification_count │ recorded_duration_seconds │
+│   varchar    │    varchar    │    varchar     │    int64    │       int64        │           int64           │
+├──────────────┼───────────────┼────────────────┼─────────────┼────────────────────┼───────────────────────────┤
+│ CONT001      │ temperature_c │ RECOVERED      │           3 │                  2 │                        10 │
+│ CONT002      │ temperature_c │ ACTIVE         │           2 │                  1 │                         5 │
+│ CONT003      │ humidity_pct  │ RECOVERED      │           2 │                  2 │                         5 │
+└──────────────┴───────────────┴────────────────┴─────────────┴────────────────────┴───────────────────────────┘
+
+
+--- ACTIVE ALERTS ---
+┌──────────────┬───────────────┬───────────────┬───────────────────────────┐
+│ container_id │   parameter   │ latest_status │ recorded_duration_seconds │
+│   varchar    │    varchar    │    varchar    │           int64           │
+├──────────────┼───────────────┼───────────────┼───────────────────────────┤
+│ CONT002      │ temperature_c │ ONGOING       │                         5 │
+└──────────────┴───────────────┴───────────────┴───────────────────────────┘
+
+
+--- AUTOMATED VALIDATION CHECKS ---
+PASS: Duplicate removal | Expected=7 | Actual=7
+PASS: Independent alert episodes | Expected=3 | Actual=3
+PASS: Active alert count | Expected=1 | Actual=1
+PASS: Recovered alert count | Expected=2 | Actual=2
+PASS: CONT001 recovery duration | Expected=10 | Actual=10
+PASS: CONT002 duplicate-free event count | Expected=2 | Actual=2
+PASS: Total required notifications | Expected=5 | Actual=5
+
+TOTAL: 7
+PASSED: 7
+FAILED: 0

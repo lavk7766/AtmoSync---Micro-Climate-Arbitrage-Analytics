@@ -14,6 +14,7 @@ Usage:
 import argparse
 import json
 import logging
+import math
 import os
 import sys
 import time
@@ -43,8 +44,9 @@ logging.basicConfig(
 log = logging.getLogger("loader")
 
 
+
 def validate(event):
-    """Return None if the event is valid, otherwise a short error string."""
+    """Return None for valid events, otherwise an error message."""
     if not isinstance(event, dict):
         return "event is not a JSON object"
 
@@ -54,32 +56,48 @@ def validate(event):
             return f"missing or empty field: {field}"
 
     try:
-        datetime.fromisoformat(event["timestamp"].replace("Z", "+00:00"))
+        parsed_ts = datetime.fromisoformat(
+            event["timestamp"].replace("Z", "+00:00")
+        )
+        if parsed_ts.tzinfo is None or parsed_ts.utcoffset() is None:
+            return "timestamp must include timezone"
     except ValueError:
         return "timestamp is not a valid ISO 8601 value"
 
     for field in REQUIRED_NUMERIC_FIELDS:
         value = event.get(field)
+
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return f"field is not numeric: {field}"
 
-        if not 0 <= event["humidity_pct"] <= 100:
-                return "humidity_pct outside 0-100"
+        if not math.isfinite(value):
+            return f"field is not finite: {field}"
 
-    for name, low, high in (("latitude", -90, 90), ("longitude", -180, 180)):
+    if not 0 <= event["humidity_pct"] <= 100:
+        return "humidity_pct outside 0-100"
+
+    for name, low, high in (
+        ("latitude", -90, 90),
+        ("longitude", -180, 180),
+    ):
         value = event.get(name)
+
         if value is None:
             if GPS_REQUIRED:
                 return f"missing field: {name}"
             continue
+
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             return f"field is not numeric: {name}"
-        if value != value:  # NaN
-            return f"{name} is NaN"
+
+        if not math.isfinite(value):
+            return f"{name} is not finite"
+
         if not low <= value <= high:
             return f"{name} outside {low} to {high}"
 
     return None
+
 
 
 def reject(raw_value, reason):
@@ -114,17 +132,44 @@ def check_connection():
         conn.close()
 
 
+
 def insert_batch(conn, rows):
-    """rows: list of (json_string, topic, partition, offset)."""
+    """Insert Kafka messages, skipping existing topic/partition/offset."""
+    if not rows:
+        return
+
+    # Remove duplicate Kafka coordinates within the current batch.
+    unique_rows = {}
+    for json_string, topic, partition, offset in rows:
+        unique_rows[(topic, partition, offset)] = (
+            json_string, topic, partition, offset
+        )
+
+    rows = list(unique_rows.values())
+
     placeholders = ",".join(["(%s,%s,%s,%s)"] * len(rows))
+
     sql = (
-        "INSERT INTO RAW_CONTAINER_TELEMETRY "
-        "(EVENT_PAYLOAD, KAFKA_TOPIC, KAFKA_PARTITION, KAFKA_OFFSET) "
-        "SELECT PARSE_JSON(column1), column2, column3, column4 "
+        "MERGE INTO RAW_CONTAINER_TELEMETRY AS target "
+        "USING ("
+        "SELECT PARSE_JSON(column1) AS event_payload, "
+        "column2 AS kafka_topic, "
+        "column3 AS kafka_partition, "
+        "column4 AS kafka_offset "
         f"FROM VALUES {placeholders}"
+        ") AS source "
+        "ON target.KAFKA_TOPIC = source.kafka_topic "
+        "AND target.KAFKA_PARTITION = source.kafka_partition "
+        "AND target.KAFKA_OFFSET = source.kafka_offset "
+        "WHEN NOT MATCHED THEN "
+        "INSERT (EVENT_PAYLOAD, KAFKA_TOPIC, KAFKA_PARTITION, KAFKA_OFFSET) "
+        "VALUES (source.event_payload, source.kafka_topic, "
+        "source.kafka_partition, source.kafka_offset)"
     )
+
     params = [item for row in rows for item in row]
     conn.cursor().execute(sql, params)
+
 
 
 def insert_with_retry(conn, rows):

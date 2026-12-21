@@ -1,0 +1,45 @@
+test_actual_null_character (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_actual_null_character) ... ok
+test_actual_null_message (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_actual_null_message) ... ok
+test_batch_commit_order (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_batch_commit_order) ... ok
+test_boolean_temperature (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_boolean_temperature) ... ok
+test_database_failure_prevents_commit (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_database_failure_prevents_commit) ... ok
+test_dry_run_no_writes (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_dry_run_no_writes) ... ok
+test_empty_batch (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_empty_batch) ... ok
+test_empty_poll_batch (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_empty_poll_batch) ... ok
+test_insert_failure (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_insert_failure) ... ok
+test_invalid_humidity (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_invalid_humidity) ... ok
+test_invalid_json (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_invalid_json) ... ok
+test_invalid_latitude (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_invalid_latitude) ... ok
+test_invalid_longitude (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_invalid_longitude) ... ok
+test_invalid_timestamp (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_invalid_timestamp) ... ok
+test_invalid_utf8 (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_invalid_utf8) ... ok
+test_kafka_commit_failure (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_kafka_commit_failure) ... ok
+test_literal_escape_message (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_literal_escape_message) ... ok
+test_literal_escaped_text (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_literal_escaped_text) ... ok
+test_missing_temperature (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_missing_temperature) ... ok
+test_multiple_partitions (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_multiple_partitions) ... ok
+test_nan_temperature (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_nan_temperature) ... ok
+test_nested_null_character (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_nested_null_character) ... ok
+test_permanent_error_no_retry (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_permanent_error_no_retry) ... ok
+test_quarantine_disk_failure (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_quarantine_disk_failure) ... ok
+test_quarantine_failure_prevents_commit (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_quarantine_failure_prevents_commit) ... ok
+test_quarantine_preserves_payload (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_quarantine_preserves_payload) ... WARNING:postgresql_loader:Quarantined message: topic=test_topic partition=0 offset=101
+ok
+test_retry_exhausted (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_retry_exhausted) ... WARNING:postgresql_loader:Database connection failure: attempt 1/3 (OperationalError)
+WARNING:postgresql_loader:Database connection failure: attempt 2/3 (OperationalError)
+WARNING:postgresql_loader:Database connection failure: attempt 3/3 (OperationalError)
+ERROR:postgresql_loader:Maximum database attempts reached
+ok
+test_retry_success (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_retry_success) ... WARNING:postgresql_loader:Database connection failure: attempt 1/3 (OperationalError)
+ok
+test_rollback_failure (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_rollback_failure) ... WARNING:postgresql_loader:Rollback unavailable; connection may be closed
+ok
+test_successful_insert (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_successful_insert) ... ok
+test_tombstone (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_tombstone) ... ok
+test_valid_event (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_valid_event) ... ok
+test_valid_message (ingestion.test_postgresql_loader.TestPostgreSQLLoader.test_valid_message) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 0.058s
+
+OK
